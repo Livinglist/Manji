@@ -57,7 +57,8 @@ flutter test
 flutter build apk --debug
 ```
 
-Android uses Java 17 and the Flutter-managed compile/target SDK versions. iOS
+Android uses Java 17, compile SDK 37 (required by the current permission plugin),
+and the Flutter-managed target SDK version. iOS
 requires iOS 15 or newer and a current Xcode installation. Run `pod install` in
 `ios` on macOS to resolve the upgraded native plugins. The bundled Font Awesome
 package is retained to preserve the app's existing icon font and custom icons.

@@ -16,7 +16,8 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace 'jiaqifeng.kanji_dictionary'
-    compileSdk flutter.compileSdkVersion
+    // Required by permission_handler_android.
+    compileSdk 37
     ndkVersion flutter.ndkVersion
 
     compileOptions {
