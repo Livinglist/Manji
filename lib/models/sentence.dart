@@ -1,105 +1,109 @@
 import 'dart:convert';
 
-import '../resource/constants.dart';
+import 'package:kanji_dictionary/resource/constants.dart';
 
 class Token {
+  Token({required this.text, this.furigana}) : containsKanji = furigana != null;
+
+  Token.fromMap(Map<String, dynamic> map)
+    : text = map[Keys.textKey] as String,
+      furigana = map[Keys.furiganaKey] as String?,
+      containsKanji = map[Keys.furiganaKey] != null;
+
   String text;
-  String furigana;
+  String? furigana;
   bool containsKanji;
 
-  Token({this.text, this.furigana})
-      : assert(text != null),
-        containsKanji = furigana != null;
-
-  Map toMap() => {
-        Keys.textKey: text,
-        Keys.furiganaKey: furigana,
-      };
-
-  Token.fromMap(Map map) {
-    text = map[Keys.textKey];
-    furigana = map[Keys.furiganaKey];
-    containsKanji = furigana != null;
-  }
+  Map<String, dynamic> toMap() => <String, dynamic>{
+    Keys.textKey: text,
+    Keys.furiganaKey: furigana,
+  };
 }
 
 class Sentence {
-  int id;
-  String kanji;
+  Sentence({
+    required this.tokens,
+    required this.text,
+    required this.englishText,
+    this.id,
+    this.kanji,
+  });
+
+  Sentence.fromMap(Map<String, dynamic> map)
+    : text = map[Keys.textKey] as String,
+      englishText = map[Keys.englishTextKey] as String,
+      tokens = (map[Keys.tokensKey] as List<dynamic>)
+          .map(
+            (dynamic token) => Token.fromMap(
+              token is String
+                  ? jsonDecode(token) as Map<String, dynamic>
+                  : token as Map<String, dynamic>,
+            ),
+          )
+          .toList();
+
+  Sentence.fromDBMap(Map<String, dynamic> map)
+    : id = map[Keys.idKey] as int?,
+      text = map[Keys.textKey] as String,
+      englishText = map[Keys.englishTextKey] as String,
+      tokens = (jsonDecode(map[Keys.tokensKey] as String) as List<dynamic>)
+          .map(
+            (dynamic token) => Token.fromMap(
+              jsonDecode(token as String) as Map<String, dynamic>,
+            ),
+          )
+          .toList();
+
+  Sentence.fromJsonString(String str)
+    : this.fromDBMap(jsonDecode(str) as Map<String, dynamic>);
+
+  int? id;
+  String? kanji;
   List<Token> tokens;
-  String text = '';
-  String englishText = '';
+  String text;
+  String englishText;
 
-  Sentence({this.id, this.kanji, this.tokens, this.text, this.englishText});
+  Map<String, dynamic> toMap() => <String, dynamic>{
+    Keys.textKey: text,
+    Keys.englishTextKey: englishText,
+    Keys.tokensKey: tokens
+        .map((Token token) => jsonEncode(token.toMap()))
+        .toList(),
+  };
 
-  Sentence.fromMap(Map<String, dynamic> map) {
-    text = map[Keys.textKey];
-    englishText = map[Keys.englishTextKey];
-    tokens = (map[Keys.tokensKey] as List)
-        .map((map) => Token.fromMap(map is String ? jsonDecode(map) : map))
-        .toList();
-  }
+  Map<String, dynamic> toDBMap() => <String, dynamic>{
+    Keys.idKey: id,
+    Keys.textKey: text,
+    Keys.englishTextKey: englishText,
+    Keys.tokensKey: jsonEncode(
+      tokens.map((Token token) => jsonEncode(token.toMap())).toList(),
+    ),
+  };
 
-  Map toMap() => {
-        Keys.textKey: text,
-        Keys.englishTextKey: englishText,
-        Keys.tokensKey:
-            tokens.map((token) => jsonEncode(token.toMap())).toList()
-      };
-
-  Map toDBMap() => {
-        Keys.idKey: id,
-        Keys.textKey: text,
-        Keys.englishTextKey: englishText,
-        Keys.tokensKey: jsonEncode(
-            tokens.map((token) => jsonEncode(token.toMap())).toList())
-      };
-
-  Sentence.fromDBMap(Map map) {
-    id = map[Keys.idKey];
-    text = map[Keys.textKey];
-    englishText = map[Keys.englishTextKey];
-    tokens = (jsonDecode(map[Keys.tokensKey]) as List)
-        .map((map) => Token.fromMap(jsonDecode(map)))
-        .toList();
-  }
-
-  Sentence.fromJsonString(String str) {
-    final map = jsonDecode(str);
-    id = map[Keys.idKey];
-    text = map[Keys.textKey];
-    englishText = map[Keys.englishTextKey];
-    tokens = (jsonDecode(map[Keys.tokensKey]) as List)
-        .map((map) => Token.fromMap(jsonDecode(map)))
-        .toList();
-  }
-
-  String toJsonString() {
-    final map = toMap();
-    return jsonEncode(map);
-  }
+  String toJsonString() => jsonEncode(toMap());
 }
 
-String sentencesToJson(List<Sentence> sentences) {
-  return jsonEncode(sentences.map((sen) => jsonEncode(sen.toMap())).toList());
-}
+String sentencesToJson(List<Sentence> sentences) => jsonEncode(
+  sentences.map((Sentence sentence) => jsonEncode(sentence.toMap())).toList(),
+);
 
-Future<List<Sentence>> jsonToSentences(List<String> jsonStrs) async {
-  return Future<List<Sentence>>(() {
-    return jsonStrs.map((sen) => Sentence.fromMap(jsonDecode(sen))).toList();
-  });
-}
+Future<List<Sentence>> jsonToSentences(List<String> jsonStrs) async =>
+    Future<List<Sentence>>(
+      () => jsonStrs
+          .map(
+            (String sentence) =>
+                Sentence.fromMap(jsonDecode(sentence) as Map<String, dynamic>),
+          )
+          .toList(),
+    );
 
-Future<List<Sentence>> jsonStringToSentences(String jsonStr) async {
-  final list = jsonDecode(jsonStr) as List;
-  return Future<List<Sentence>>(() {
-    return list.map((sen) => Sentence.fromMap(jsonDecode(sen))).toList();
-  });
-}
+Future<List<Sentence>> jsonStringToSentences(String jsonStr) async =>
+    jsonToSentences((jsonDecode(jsonStr) as List<dynamic>).cast<String>());
 
 Stream<Sentence> jsonToSentencesStream(String jsonStr) async* {
-  final list = jsonDecode(jsonStr) as List;
-  for (var sen in list) {
-    yield Sentence.fromMap(jsonDecode(sen));
+  final List<String> sentences = (jsonDecode(jsonStr) as List<dynamic>)
+      .cast<String>();
+  for (final String sentence in sentences) {
+    yield Sentence.fromMap(jsonDecode(sentence) as Map<String, dynamic>);
   }
 }

@@ -1,11 +1,12 @@
 import 'package:rxdart/rxdart.dart';
 
 class SiriSuggestionBloc {
-  final _siriSuggestionFetcher = BehaviorSubject<String>();
-
   SiriSuggestionBloc._();
 
-  static final instance = SiriSuggestionBloc._();
+  final BehaviorSubject<String> _siriSuggestionFetcher =
+      BehaviorSubject<String>();
+
+  static final SiriSuggestionBloc instance = SiriSuggestionBloc._();
 
   Stream<String> get siriSuggestion => _siriSuggestionFetcher.stream;
 

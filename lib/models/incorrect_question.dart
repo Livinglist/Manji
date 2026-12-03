@@ -1,15 +1,14 @@
-import 'package:flutter/material.dart' show UniqueKey;
-
-import 'question.dart';
+import 'package:flutter/foundation.dart' show UniqueKey;
+import 'package:kanji_dictionary/models/question.dart';
 
 class IncorrectQuestion extends Question {
-  UniqueKey uniqueKey;
+  IncorrectQuestion.fromQuestion(super.question)
+    : uniqueKey = UniqueKey(),
+      super.from();
 
-  IncorrectQuestion.fromQuestion(Question question)
-      : uniqueKey = UniqueKey(),
-        super.from(question);
+  IncorrectQuestion.fromMap(super.map)
+    : uniqueKey = UniqueKey(),
+      super.fromMap();
 
-  IncorrectQuestion.fromMap(Map map)
-      : uniqueKey = UniqueKey(),
-        super.fromMap(map);
+  final UniqueKey uniqueKey;
 }

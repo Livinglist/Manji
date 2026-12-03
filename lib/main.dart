@@ -1,28 +1,31 @@
 import 'dart:io';
 
-import 'package:feature_discovery/feature_discovery.dart';
+import 'package:feature_discovery/feature_discovery.dart'
+    hide SharedPreferencesProvider;
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_siri_suggestions/flutter_siri_suggestions.dart';
+import 'package:kanji_dictionary/bloc/kanji_bloc.dart';
+import 'package:kanji_dictionary/bloc/settings_bloc.dart';
+import 'package:kanji_dictionary/bloc/siri_suggestion_bloc.dart';
+import 'package:kanji_dictionary/resource/db_provider.dart';
+import 'package:kanji_dictionary/resource/firebase_auth_provider.dart';
+import 'package:kanji_dictionary/resource/shared_preferences_provider.dart';
+import 'package:kanji_dictionary/resource/siri_suggestions.dart';
+import 'package:kanji_dictionary/ui/components/home_page_background.dart';
+import 'package:kanji_dictionary/ui/home_page.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'bloc/kanji_bloc.dart';
-import 'bloc/settings_bloc.dart';
-import 'bloc/siri_suggestion_bloc.dart';
-import 'resource/db_provider.dart';
-import 'resource/firebase_auth_provider.dart';
-import 'ui/components/home_page_background.dart';
-import 'ui/home_page.dart';
-
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
-  runApp(MyApp());
+  await SharedPreferencesProvider.instance.initSharedPrefs();
+  runApp(const MyApp());
 }
 
 class MyApp extends StatefulWidget {
+  const MyApp({super.key});
+
   @override
-  State<StatefulWidget> createState() => MyAppState();
+  State<MyApp> createState() => MyAppState();
 }
 
 class MyAppState extends State<MyApp> {
@@ -34,11 +37,14 @@ class MyAppState extends State<MyApp> {
     super.initState();
 
     //This is for Siri suggestion.
-    FlutterSiriSuggestions.instance.configure(onLaunch: (message) async {
-      final String siriKanji = message['key'];
-      print("Siri suggestion kanji is $siriKanji");
-      SiriSuggestionBloc.instance.suggest(siriKanji);
-    });
+    FlutterSiriSuggestions.instance.configure(
+      onLaunch: (Map<String, Object?> message) async {
+        final String? siriKanji = message['key'] as String?;
+        if (siriKanji == null) return;
+        debugPrint('Siri suggestion kanji is $siriKanji');
+        SiriSuggestionBloc.instance.suggest(siriKanji);
+      },
+    );
 
     SettingsBloc.instance.init();
   }
@@ -46,56 +52,65 @@ class MyAppState extends State<MyApp> {
   @override
   Widget build(BuildContext context) {
     return FeatureDiscovery(
-      child: StreamBuilder(
+      child: StreamBuilder<ThemeMode>(
         stream: SettingsBloc.instance.themeMode,
         initialData: ThemeMode.system,
-        builder: (_, themeSnapshot) {
-          final themeMode = themeSnapshot.data;
+        builder: (BuildContext _, AsyncSnapshot<ThemeMode> themeSnapshot) {
+          final ThemeMode themeMode = themeSnapshot.data!;
           return MaterialApp(
             debugShowCheckedModeBanner: false,
             title: 'Manji',
             theme: ThemeData(
-                primaryColor: Colors.grey[700], primarySwatch: Colors.grey),
+              useMaterial3: false,
+              primaryColor: Colors.grey[700],
+              primarySwatch: Colors.grey,
+            ),
             darkTheme: ThemeData(
-                primaryColor: Colors.black, primarySwatch: Colors.grey),
+              useMaterial3: false,
+              primaryColor: Colors.black,
+              primarySwatch: Colors.grey,
+            ),
             themeMode: themeMode,
             home: AnimatedContainer(
               duration: const Duration(milliseconds: 300),
-              child: FutureBuilder(
+              child: FutureBuilder<Object>(
                 future: DBProvider.db.initDB(),
-                builder: (_, dbSnapshot) {
+                builder: (BuildContext _, AsyncSnapshot<Object> dbSnapshot) {
                   if (dbSnapshot.hasData) {
-                    return StreamBuilder(
+                    return StreamBuilder<List<Kanji>>(
                       stream: KanjiBloc.instance.allKanjis,
-                      builder: (_, snapshot) {
-                        if (snapshot.hasData) {
-                          return HomePage();
-                        } else {
-                          KanjiBloc.instance.getAllKanjis();
-                          FirebaseAuthProvider.instance.checkForUpdates();
-                          return Platform.isAndroid
-                              ? const Scaffold(
-                                  body: Center(
-                                    child: CircularProgressIndicator(),
-                                  ),
-                                )
-                              : Scaffold(
-                                  appBar: AppBar(
-                                    elevation: 0,
-                                    title: const Text('Manji'),
-                                    centerTitle: false,
-                                  ),
-                                  drawer: Container(),
-                                  body: HomePageBackground());
-                        }
-                      },
+                      builder:
+                          (
+                            BuildContext _,
+                            AsyncSnapshot<List<Kanji>> snapshot,
+                          ) {
+                            if (snapshot.hasData) {
+                              return const HomePage();
+                            } else {
+                              KanjiBloc.instance.getAllKanjis();
+                              FirebaseAuthProvider.instance.checkForUpdates();
+                              return Platform.isAndroid
+                                  ? const Scaffold(
+                                      body: Center(
+                                        child: CircularProgressIndicator(),
+                                      ),
+                                    )
+                                  : Scaffold(
+                                      appBar: AppBar(
+                                        elevation: 0,
+                                        title: const Text('Manji'),
+                                        centerTitle: false,
+                                      ),
+                                      drawer: Container(),
+                                      body: const HomePageBackground(),
+                                    );
+                            }
+                          },
                     );
                   }
 
                   return const Scaffold(
-                    body: Center(
-                      child: CircularProgressIndicator(),
-                    ),
+                    body: Center(child: CircularProgressIndicator()),
                   );
                 },
               ),

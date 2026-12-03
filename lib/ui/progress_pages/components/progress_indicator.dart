@@ -1,13 +1,13 @@
 import 'dart:math' show min;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ProgressIndicator extends StatefulWidget {
-  final double value;
-  final Map<int, double> values;
+  const ProgressIndicator({super.key, this.value = 0.0, this.values})
+    : assert(value >= 0.0 && value <= 1.0, 'Progress must be between 0 and 1.');
 
-  ProgressIndicator({this.value = 0.0, this.values})
-      : assert(value == null || value >= 0.0 && value <= 1.0);
+  final double value;
+  final Map<int, double>? values;
 
   @override
   _ProgressIndicatorState createState() => _ProgressIndicatorState();
@@ -15,8 +15,8 @@ class ProgressIndicator extends StatefulWidget {
 
 class _ProgressIndicatorState extends State<ProgressIndicator>
     with SingleTickerProviderStateMixin {
-  final singleColor = Colors.grey;
-  Map<int, double> values;
+  final MaterialColor singleColor = Colors.grey;
+  Map<int, double>? values;
 
   @override
   void initState() {
@@ -27,15 +27,19 @@ class _ProgressIndicatorState extends State<ProgressIndicator>
   @override
   Widget build(BuildContext context) {
     if (values != null) {
-      final children = <Widget>[];
+      final List<Widget> children = <Widget>[];
 
-      for (var studiedTimes in values.keys.toList()
-        ..sort((a, b) => a.compareTo(b))) {
-        final color = Colors.blueGrey[min(800, 100 + 100 * studiedTimes)];
-        children.add(LinearProgressIndicator(
+      for (final int studiedTimes
+          in values!.keys.toList()..sort((int a, int b) => a.compareTo(b))) {
+        final Color? color =
+            Colors.blueGrey[min(800, 100 + 100 * studiedTimes)];
+        children.add(
+          LinearProgressIndicator(
             backgroundColor: Colors.transparent,
-            valueColor: AlwaysStoppedAnimation<Color>(color),
-            value: widget.value * values[studiedTimes]));
+            valueColor: AlwaysStoppedAnimation<Color>(color!),
+            value: widget.value * values![studiedTimes]!,
+          ),
+        );
       }
 
       return Container(
@@ -47,7 +51,8 @@ class _ProgressIndicatorState extends State<ProgressIndicator>
     }
 
     return LinearProgressIndicator(
-        valueColor: AlwaysStoppedAnimation<Color>(singleColor),
-        value: widget.value);
+      valueColor: AlwaysStoppedAnimation<Color>(singleColor),
+      value: widget.value,
+    );
   }
 }

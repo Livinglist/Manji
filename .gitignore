@@ -77,3 +77,8 @@
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
 
 
+
+# Generated Flutter registrants and local SDK selection.
+lib/generated_plugin_registrant.dart
+.fvm/
+**/ios/Flutter/ephemeral/

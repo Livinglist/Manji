@@ -1,12 +1,13 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-
-import '../../../bloc/kanji_bloc.dart';
-import '../yearly_activity_page.dart';
+import 'package:kanji_dictionary/bloc/kanji_bloc.dart';
+import 'package:kanji_dictionary/ui/progress_pages/yearly_activity_page.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ActivityPanel extends StatelessWidget {
-  static Map<DateTime, List<Kanji>> data;
-  final scrollController = ScrollController();
+  ActivityPanel({super.key});
+
+  static Map<DateTime, List<Kanji>> data = <DateTime, List<Kanji>>{};
+  final ScrollController scrollController = ScrollController();
 
   @override
   Widget build(BuildContext context) {
@@ -14,23 +15,27 @@ class ActivityPanel extends StatelessWidget {
   }
 
   Widget buildView(BuildContext context) {
-    final width = MediaQuery.of(context).size.width / 40;
-    return FutureBuilder(
+    final double width = MediaQuery.of(context).size.width / 40;
+    return FutureBuilder<Map<DateTime, List<Kanji>>>(
       future: compute<List<Kanji>, Map<DateTime, List<Kanji>>>(
-          convertTimeStampsToDateTimeMap, KanjiBloc.instance.allKanjisList),
-      builder: (_, snapshot) {
+        convertTimeStampsToDateTimeMap,
+        KanjiBloc.instance.allKanjisList,
+      ),
+      builder: (_, AsyncSnapshot<Map<DateTime, List<Kanji>>> snapshot) {
         if (snapshot.hasData) {
-          final map = snapshot.data;
+          final Map<DateTime, List<Kanji>> map = snapshot.data!;
           ActivityPanel.data = map;
           return Material(
-              child: InkWell(
-            onTap: () => Navigator.push(
+            child: InkWell(
+              onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(
-                    builder: (_) => YearlyActivityPage(dateToKanjisMap: map))),
-            child: Container(
-              height: 120,
-              child: GridView.count(
+                MaterialPageRoute<void>(
+                  builder: (_) => YearlyActivityPage(dateToKanjisMap: map),
+                ),
+              ),
+              child: SizedBox(
+                height: 120,
+                child: GridView.count(
                   controller: scrollController,
                   padding: const EdgeInsets.all(2),
                   childAspectRatio: 1,
@@ -38,10 +43,11 @@ class ActivityPanel extends StatelessWidget {
                   mainAxisSpacing: 2,
                   scrollDirection: Axis.horizontal,
                   crossAxisCount: 10,
-                  children: Iterable.generate(316, (index) {
-                    final d =
-                        DateTime.now().subtract(Duration(days: 315 - index));
-                    final date = DateTime(d.year, d.month, d.day);
+                  children: Iterable<Widget>.generate(316, (int index) {
+                    final DateTime d = DateTime.now().subtract(
+                      Duration(days: 315 - index),
+                    );
+                    final DateTime date = DateTime(d.year, d.month, d.day);
                     if (map.containsKey(date)) {
                       return Material(
                         elevation: 2,
@@ -61,9 +67,11 @@ class ActivityPanel extends StatelessWidget {
                         ),
                       );
                     }
-                  }).toList()),
+                  }).toList(),
+                ),
+              ),
             ),
-          ));
+          );
         }
         return Container();
       },
@@ -72,13 +80,14 @@ class ActivityPanel extends StatelessWidget {
 }
 
 Map<DateTime, List<Kanji>> convertTimeStampsToDateTimeMap(List<Kanji> kanjis) {
-  final map = <DateTime, List<Kanji>>{};
-  for (var kanji in kanjis) {
-    for (var timeStamp in kanji.timeStamps) {
-      var dateTime = DateTime.fromMillisecondsSinceEpoch(timeStamp).toLocal();
+  final Map<DateTime, List<Kanji>> map = <DateTime, List<Kanji>>{};
+  for (final Kanji kanji in kanjis) {
+    for (final int timeStamp in kanji.timeStamps) {
+      DateTime dateTime = DateTime.fromMillisecondsSinceEpoch(timeStamp)
+          .toLocal();
       dateTime = DateTime(dateTime.year, dateTime.month, dateTime.day);
-      if (map.containsKey(dateTime) == false) map[dateTime] = [];
-      if (map[dateTime].contains(kanji) == false) map[dateTime].add(kanji);
+      if (map.containsKey(dateTime) == false) map[dateTime] = <Kanji>[];
+      if (map[dateTime]!.contains(kanji) == false) map[dateTime]!.add(kanji);
     }
   }
   return map;

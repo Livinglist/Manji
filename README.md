@@ -37,30 +37,56 @@ Therotically, Manji is cross-platform since it is powered by Flutter, but since 
 ## Getting Started
 
 1. Because the dictionary file exceeds the size limit of Github, `git-lfs` is used for storing the dictionary file. So make sure you have installed `git-lfs`.
-2. Clone this project and run `git-lfs fetch --all` in the project root folder.
-3. [Create a service account](https://cloud.google.com/compute/docs/access/create-enable-service-accounts-for-instances).
-4. Fill up the credential as shown below and save it as `google_api_credentials.dart` and move to Manji/lib/resource/.
+2. Clone this project and run `git lfs pull` in the project root folder.
+3. Configure Firebase and the app services described below.
+4. Run `flutter pub get`, then `flutter run`.
 
-```dart
-import 'package:googleapis_auth/auth_io.dart';
+## Development
 
-final credentials = ServiceAccountCredentials.fromJson(r'''
-{
-  "type": "service_account",
-  "project_id": "",
-  "private_key_id": "",
-  "private_key": "-----BEGIN PRIVATE KEY-----\n-----END PRIVATE KEY-----\n",
-  "client_email": "",
-  "client_id": "",
-  "auth_uri": "",
-  "token_uri": "",
-  "auth_provider_x509_cert_url": "",
-  "client_x509_cert_url": ""
-}
-''');
+Use **Flutter 3.50.1 stable / Dart 3.14.0** (also pinned in `.fvmrc` and CI).
+The analyzer follows [Hacki](https://github.com/Livinglist/Hacki)'s
+`very_good_analysis` 5.0.0 preset and overrides, with explicit types and package
+imports. Keep the existing BLoC/repository architecture; use `dart format` for
+formatting.
+
+```sh
+flutter pub get
+dart format --output=none --set-exit-if-changed lib test font_awesome_flutter/lib
+flutter analyze
+flutter test
+flutter build apk --debug
 ```
 
-5. [Setup Firebase for your project.](https://console.firebase.google.com/)
-6. (iOS) Download your `GoogleService-Info.plist` and move it to Manji/ios/Runner/.
-6. (Android) Download your `google-services.json` and move it to Manji/android/app/.
-7. Run the project using `flutter run`.
+Android uses Java 17 and the Flutter-managed compile/target SDK versions. iOS
+requires iOS 15 or newer and a current Xcode installation. Run `pod install` in
+`ios` on macOS to resolve the upgraded native plugins. The bundled Font Awesome
+package is retained to preserve the app's existing icon font and custom icons.
+
+### App services
+
+Firebase configuration is intentionally not committed. Supply
+`android/app/google-services.json` and `ios/Runner/GoogleService-Info.plist` for
+the existing application IDs before running the app. Enable Google and Apple
+providers in Firebase Authentication and configure each platform's OAuth
+capabilities/client IDs. Android debug compilation can run without Firebase
+configuration; running Firebase features cannot.
+
+Google and Apple login now use Firebase OAuth credentials. The old implementation
+created email/password accounts with an email address as the password. Existing
+users of those legacy accounts need an account-linking migration before OAuth
+sign-in can access their existing data. Keep the original Firebase project and
+plan that migration before releasing this upgrade.
+
+OCR no longer requires a service-account private key bundled in the application.
+Set `--dart-define=MANJI_OCR_ENDPOINT=https://your-backend.example/ocr` when
+building. The endpoint must verify the Firebase bearer ID token, accept a JSON
+`image` field containing the base64 image, call Vision with server-side
+credentials, and return `{"text": "recognized Japanese text"}`. OCR reports a
+configuration error when the endpoint is absent. No backend is deployed by this
+repository.
+
+Siri shortcuts use a small native iOS channel, including support for previously
+donated activities. Handwriting recognition uses `tflite_flutter` with the
+existing model, labels, and pixel normalization. These integrations, camera,
+purchases, authentication, and speech still require device testing before a
+release. Release signing remains local to the maintainer.

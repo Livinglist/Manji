@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 const int kModelInputSize = 64;
 
-const double kCanvasInnerOffset = 40.0;
-const double kCanvasSize = 200.0;
-const double kStrokeWidth = 12.0;
+const double kCanvasInnerOffset = 40;
+const double kCanvasSize = 200;
+const double kStrokeWidth = 12;
 const Color kBlackBrushColor = Colors.black;
 const bool kIsAntiAlias = true;
 const Color kBrushBlack = Colors.black;

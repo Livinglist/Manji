@@ -1,21 +1,22 @@
+import 'package:kanji_dictionary/resource/repository.dart';
 import 'package:rxdart/rxdart.dart';
 
-import '../resource/repository.dart';
-
-export '../models/kana.dart';
+export 'package:kanji_dictionary/models/kana.dart';
 
 class KanaBloc {
-  final _hiraganaFetcher = BehaviorSubject<List<Hiragana>>();
-  final _katakanaFetcher = BehaviorSubject<List<Katakana>>();
+  final BehaviorSubject<List<Hiragana>> _hiraganaFetcher =
+      BehaviorSubject<List<Hiragana>>();
+  final BehaviorSubject<List<Katakana>> _katakanaFetcher =
+      BehaviorSubject<List<Katakana>>();
 
   Stream<List<Hiragana>> get hiragana => _hiraganaFetcher.stream;
   Stream<List<Katakana>> get katakana => _katakanaFetcher.stream;
 
   void init() {
-    repo.getAllKatakana().then((katakanas) {
+    repo.getAllKatakana().then((List<Katakana> katakanas) {
       if (!_katakanaFetcher.isClosed) _katakanaFetcher.sink.add(katakanas);
     });
-    repo.getAllHiragana().then((hiraganas) {
+    repo.getAllHiragana().then((List<Hiragana> hiraganas) {
       if (!_hiraganaFetcher.isClosed) _hiraganaFetcher.sink.add(hiraganas);
     });
   }
@@ -26,4 +27,4 @@ class KanaBloc {
   }
 }
 
-final kanaBloc = KanaBloc();
+final KanaBloc kanaBloc = KanaBloc();

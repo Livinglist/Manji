@@ -1,16 +1,18 @@
-import 'package:flutter/material.dart';
-
-import '../../models/sentence.dart';
-import '../../models/word.dart';
-import '../../ui/components/furigana_text.dart';
+import 'package:kanji_dictionary/models/word.dart';
+import 'package:kanji_dictionary/ui/components/furigana_text.dart';
+import 'package:material_ui/material_ui.dart';
 
 class WordCard extends StatefulWidget {
-  final Word word;
+  const WordCard({
+    super.key,
+    required this.wordText,
+    required this.wordFurigana,
+    this.word,
+  });
+
+  final Word? word;
   final String wordText;
   final String wordFurigana;
-
-  WordCard({this.word, this.wordText, this.wordFurigana})
-      : assert(wordText != null || word != null);
 
   @override
   State<StatefulWidget> createState() => WordCardState();
@@ -18,13 +20,15 @@ class WordCard extends StatefulWidget {
 
 class WordCardState extends State<WordCard>
     with SingleTickerProviderStateMixin {
-  AnimationController animationController;
-  Tween<double> tween = Tween(begin: 0, end: 1);
+  late AnimationController animationController;
+  Tween<double> tween = Tween<double>(begin: 0, end: 1);
 
   @override
   void initState() {
     animationController = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 1000));
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    );
     //Future.doWhile(startAnimation);
     super.initState();
     animationController.forward();
@@ -33,9 +37,9 @@ class WordCardState extends State<WordCard>
   Future<bool> startAnimation() {
     if (mounted) {
       animationController.forward();
-      return Future.value(false);
+      return Future<bool>.value(false);
     }
-    return Future.value(true);
+    return Future<bool>.value(true);
   }
 
   @override
@@ -50,40 +54,46 @@ class WordCardState extends State<WordCard>
       animation: animationController,
       builder: (_, __) {
         return Opacity(
-            opacity: tween.animate(animationController).value,
-            child: InkWell(
-              onTap: () {
-                //Navigator.push(context, MaterialPageRoute(builder: (_)=>WordDetailPage(word: )));
-              },
-              child: Column(
-                children: <Widget>[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.max,
-                    children: <Widget>[
-                      Column(
-                        children: <Widget>[
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 4),
-                            child: FuriganaText(
-                              text: widget.wordText,
-                              tokens: [
-                                Token(
-                                    text: widget.wordText,
-                                    furigana: widget.wordFurigana)
-                              ],
-                              style: const TextStyle(
-                                  color: Colors.black, fontSize: 28),
+          opacity: tween.animate(animationController).value,
+          child: InkWell(
+            onTap: () {
+              // Navigator.push(context,
+              // MaterialPageRoute<void>(builder:
+              // (_)=>WordDetailPage(word: )));
+            },
+            child: Column(
+              children: <Widget>[
+                Row(
+                  children: <Widget>[
+                    Column(
+                      children: <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          child: FuriganaText(
+                            text: widget.wordText,
+                            tokens: <Token>[
+                              Token(
+                                text: widget.wordText,
+                                furigana: widget.wordFurigana,
+                              ),
+                            ],
+                            style: const TextStyle(
+                              color: Colors.black,
+                              fontSize: 28,
                             ),
                           ),
-                        ],
-                      ),
-                    ],
-                  )
-                ],
-              ),
-            ));
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
       },
     );
   }

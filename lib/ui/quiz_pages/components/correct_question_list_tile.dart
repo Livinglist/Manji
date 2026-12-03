@@ -1,35 +1,37 @@
-import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-
-import '../../../bloc/settings_bloc.dart';
-import '../../../models/question.dart';
-import '../../../ui/components/chip_collections.dart';
-import '../../kanji_detail_page/kanji_detail_page.dart';
+import 'package:kanji_dictionary/bloc/settings_bloc.dart';
+import 'package:kanji_dictionary/models/kanji.dart';
+import 'package:kanji_dictionary/models/question.dart';
+import 'package:kanji_dictionary/ui/components/chip_collections.dart';
+import 'package:kanji_dictionary/ui/kanji_detail_page/kanji_detail_page.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CorrectQuestionListTile extends StatelessWidget {
+  CorrectQuestionListTile({super.key, required this.question})
+    : fontSize = typeToFontSize(question.questionType);
+
   final Question question;
   final double fontSize;
 
-  CorrectQuestionListTile({this.question})
-      : assert(question != null),
-        fontSize = typeToFontSize(question.questionType);
-
   @override
   Widget build(BuildContext context) {
-    final kanji = question.targetedKanji;
-    final rightKana = question.rightAnswer;
-    final tag = UniqueKey().toString() +
+    final Kanji kanji = question.targetedKanji;
+    final String rightKana = question.rightAnswer;
+    final String tag =
+        UniqueKey().toString() +
         kanji.kanji +
         question.questionType.index.toString();
 
     return ListTile(
       onTap: () {
         Navigator.push(
-            context,
-            MaterialPageRoute(
-                builder: (_) => KanjiDetailPage(kanji: kanji, tag: tag)));
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => KanjiDetailPage(kanji: kanji, tag: tag),
+          ),
+        );
       },
-      leading: Container(
+      leading: SizedBox(
         width: 36,
         height: 36,
         child: Center(
@@ -37,19 +39,21 @@ class CorrectQuestionListTile extends StatelessWidget {
             tag: tag,
             child: Material(
               color: Colors.transparent,
-              child: StreamBuilder(
+              child: StreamBuilder<FontSelection>(
                 key: ObjectKey(kanji.kanji),
                 stream: SettingsBloc.instance.fontSelection,
-                builder: (_, snapshot) {
+                builder: (_, AsyncSnapshot<FontSelection> snapshot) {
                   if (snapshot.hasData) {
-                    return Text(kanji.kanji,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 36,
-                          fontFamily: snapshot.data == FontSelection.handwriting
-                              ? Fonts.kazei
-                              : Fonts.ming,
-                        ));
+                    return Text(
+                      kanji.kanji,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 36,
+                        fontFamily: snapshot.data! == FontSelection.handwriting
+                            ? Fonts.kazei
+                            : Fonts.ming,
+                      ),
+                    );
                   }
                   return Container();
                 },
@@ -64,104 +68,134 @@ class CorrectQuestionListTile extends StatelessWidget {
           const SizedBox(height: 8),
           Wrap(
             children: <Widget>[
-              kanji.jlpt != 0
-                  ? Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Container(
-                        child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: Text(
-                              'N${kanji.jlpt}',
-                              style: const TextStyle(
-                                  fontSize: 14, fontWeight: FontWeight.bold),
-                            )),
-                        decoration: const BoxDecoration(
-                          //boxShadow: [BoxShadow(color: Colors.black54, blurRadius: 8)],
-                          color: Colors.white,
-                          borderRadius: BorderRadius.all(Radius.circular(
-                                  5.0) //                 <--- border radius here
-                              ),
-                        ),
-                      ),
-                    )
-                  : Container(),
-              GradeChip(
-                  grade: kanji.grade,
-                  textStyle: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          Wrap(
-            alignment: WrapAlignment.start,
-            direction: Axis.horizontal,
-            children: <Widget>[
-              for (var kunyomi in kanji.kunyomi)
-                Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Container(
-                      child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Text(
-                            kunyomi,
-                            style: const TextStyle(
-                                fontSize: 14, fontWeight: FontWeight.bold),
-                          )),
-                      decoration: const BoxDecoration(
-                        //boxShadow: [BoxShadow(color: Colors.black54, blurRadius: 8)],
-                        color: Colors.white,
-                        borderRadius: BorderRadius.all(Radius.circular(
-                                5.0) //                 <--- border radius here
-                            ),
-                      ),
-                    )),
-              for (var onyomi in kanji.onyomi)
+              if (kanji.jlpt != 0)
                 Padding(
                   padding: const EdgeInsets.all(4),
                   child: Container(
-                    child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: Text(
-                          onyomi,
-                          style: const TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.bold),
-                        )),
                     decoration: const BoxDecoration(
-                      //boxShadow: [BoxShadow(color: Colors.black54, blurRadius: 8)],
                       color: Colors.white,
-                      borderRadius: BorderRadius.all(Radius.circular(
-                              5.0) //                 <--- border radius here
-                          ),
+                      borderRadius: BorderRadius.all(
+                        Radius.circular(
+                          5,
+                        ), //                 <--- border radius here
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Text(
+                        'N${kanji.jlpt}',
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ),
                   ),
                 )
+              else
+                Container(),
+              GradeChip(
+                grade: kanji.grade,
+                textStyle: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          Wrap(
+            children: <Widget>[
+              for (final String kunyomi in kanji.kunyomi)
+                Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.all(
+                        Radius.circular(
+                          5,
+                        ), //                 <--- border radius here
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Text(
+                        kunyomi,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              for (final String onyomi in kanji.onyomi)
+                Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.all(
+                        Radius.circular(
+                          5,
+                        ), //                 <--- border radius here
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Text(
+                        onyomi,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ),
           const Divider(),
           if (question.questionType == QuestionType.kanjiToKatakana)
-            Row(children: <Widget>[
-              const Icon(FontAwesomeIcons.checkCircle,
-                  color: Colors.greenAccent),
-              const Spacer(),
-              Text(rightKana,
-                  style:
-                      TextStyle(color: Colors.greenAccent, fontSize: fontSize))
-            ]),
+            Row(
+              children: <Widget>[
+                const Icon(
+                  FontAwesomeIcons.checkCircle,
+                  color: Colors.greenAccent,
+                ),
+                const Spacer(),
+                Text(
+                  rightKana,
+                  style: TextStyle(
+                    color: Colors.greenAccent,
+                    fontSize: fontSize,
+                  ),
+                ),
+              ],
+            ),
           if (question.questionType == QuestionType.kanjiToMeaning ||
               question.questionType == QuestionType.kanjiToHiragana)
             Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: <Widget>[
-                  const Icon(FontAwesomeIcons.checkCircle,
-                      color: Colors.greenAccent),
-                  const Spacer(),
-                  Flexible(
-                    child: Text(rightKana,
-                        style: TextStyle(
-                            color: Colors.greenAccent, fontSize: fontSize),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
-                  )
-                ]),
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: <Widget>[
+                const Icon(
+                  FontAwesomeIcons.checkCircle,
+                  color: Colors.greenAccent,
+                ),
+                const Spacer(),
+                Flexible(
+                  child: Text(
+                    rightKana,
+                    style: TextStyle(
+                      color: Colors.greenAccent,
+                      fontSize: fontSize,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
           const Divider(),
           Text(
             question.targetedKanji.meaning,
@@ -178,7 +212,9 @@ class CorrectQuestionListTile extends StatelessWidget {
         return 22;
       case QuestionType.kanjiToMeaning:
         return 16;
-      default:
+      case QuestionType.kanjiToHiragana:
+      case QuestionType.meaningToKanji:
+      case QuestionType.yomikataToKanji:
         return 16;
     }
   }

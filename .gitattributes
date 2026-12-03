@@ -1,3 +1,6 @@
 data/dictDB.db filter=lfs diff=lfs merge=lfs -text
 video/*.mp4 filter=lfs diff=lfs merge=lfs -text
 *.db filter=lfs diff=lfs merge=lfs -text
+
+# Vendored icon catalog is generated from Font Awesome metadata.
+font_awesome_flutter/lib/font_awesome_flutter.dart linguist-generated=true

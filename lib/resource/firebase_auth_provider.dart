@@ -1,247 +1,127 @@
 import 'dart:async';
-import 'dart:core';
+import 'dart:convert';
+import 'dart:math';
 
-import 'package:apple_sign_in/apple_sign_in.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:google_sign_in/google_sign_in.dart';
-
-import '../resource/firestore_provider.dart';
+import 'package:kanji_dictionary/resource/firestore_provider.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 export 'package:firebase_auth/firebase_auth.dart';
 
 enum SignInMethod { apple, google }
 
 class FirebaseAuthProvider {
-  User get firebaseUser => FirebaseAuth.instance.currentUser;
-
-  static final instance = FirebaseAuthProvider._();
-
   FirebaseAuthProvider._();
 
-  Stream<User> get onAuthStateChanged =>
+  static final FirebaseAuthProvider instance = FirebaseAuthProvider._();
+
+  User? get firebaseUser => FirebaseAuth.instance.currentUser;
+
+  Stream<User?> get onAuthStateChanged =>
       FirebaseAuth.instance.authStateChanges();
 
-  GoogleSignIn googleSignIn = GoogleSignIn(
-    scopes: <String>[
-      'email',
-    ],
-  );
+  Future<void>? _googleInitialization;
 
-  Future checkForUpdates() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      FirestoreProvider.instance.isUpgradable().then((isUpgradable) {
-        if (isUpgradable) {
-          FirestoreProvider.instance.fetchAll();
-        }
-      });
+  Future<void> checkForUpdates() async {
+    if (firebaseUser != null &&
+        await FirestoreProvider.instance.isUpgradable()) {
+      await FirestoreProvider.instance.fetchAll();
     }
   }
 
-  Future uploadUser(User firebaseUser) async {
-    return FirebaseFirestore.instance
-        .collection('users')
-        .doc(firebaseUser.uid)
-        .set({
-      'email': firebaseUser.email,
-    });
-  }
+  Future<void> uploadUser(User user) => FirebaseFirestore.instance
+      .collection(usersKey)
+      .doc(user.uid)
+      .set(<String, Object?>{'email': user.email}, SetOptions(merge: true));
 
   Future<User> registerNewUser(String email, String password) async {
-    return FirebaseAuth.instance
-        .createUserWithEmailAndPassword(email: email, password: password)
-        .then((cred) {
-      //verify email address
-      cred.user.sendEmailVerification();
-
-      saveEmailAndPassword(email, password);
-
-      FirebaseFirestore.instance
-          .collection(usersKey)
-          .doc(cred.user.uid)
-          .set({}).whenComplete(FirestoreProvider.instance.uploadAll);
-      return cred.user;
-    });
+    final UserCredential result = await FirebaseAuth.instance
+        .createUserWithEmailAndPassword(email: email, password: password);
+    final User user = result.user!;
+    await user.sendEmailVerification();
+    await uploadUser(user);
+    FirestoreProvider.instance.uploadAll();
+    return user;
   }
 
   Future<User> signInUser(String email, String password) async {
-    return FirebaseAuth.instance
-        .signInWithEmailAndPassword(email: email, password: password)
-        .then((cred) async {
-      if (cred.user.emailVerified || true) {
-        final firebaseUser = cred.user;
-        return firebaseUser;
-      } else {
-        final firebaseUser = cred.user;
-        return firebaseUser;
-      }
-    }).catchError((err) {
-      print(err);
-      throw err;
-    });
+    final UserCredential result = await FirebaseAuth.instance
+        .signInWithEmailAndPassword(email: email, password: password);
+    await checkForUpdates();
+    return result.user!;
   }
 
-  Future signOut() async {
-    final sharedPrefs = await SharedPreferences.getInstance();
-    sharedPrefs.remove('email');
-    sharedPrefs.remove('password');
-    FirebaseAuth.instance.signOut();
-  }
-
-  Future forgetPassword(String email) async {
-    FirebaseAuth.instance.sendPasswordResetEmail(email: email);
-  }
-
-  Future<User> signInApple() async {
-    final firebaseAuth = FirebaseAuth.instance;
-    final sharedPrefs = await SharedPreferences.getInstance();
-
-    if (await AppleSignIn.isAvailable()) {
-      final result = await AppleSignIn.performRequests([
-        const AppleIdRequest(requestedScopes: [Scope.email, Scope.fullName])
-      ]);
-
-      if (result.status == AuthorizationStatus.authorized) {
-        final appleIdCredential = result.credential;
-
-        final userId = appleIdCredential.user;
-
-        var email = appleIdCredential.email;
-        var password = appleIdCredential.email;
-
-        if (appleIdCredential.email == null ||
-            (result.credential.fullName.familyName == null &&
-                result.credential.fullName.givenName == null)) {
-          email = sharedPrefs.getString(emailKey);
-          password = sharedPrefs.getString(passwordKey);
-
-          if (email == null) {
-            final snapshot = await FirebaseFirestore.instance
-                .collection('appleIdToEmail')
-                .doc(userId)
-                .get();
-            email = snapshot.data()[emailKey];
-            password = snapshot.data()[passwordKey];
-          }
-
-          return firebaseAuth
-              .signInWithEmailAndPassword(email: email, password: password)
-              .then((cred) {
-            FirestoreProvider.instance.isUpgradable().then((isUpgradable) {
-              if (isUpgradable) {
-                FirestoreProvider.instance.fetchAll();
-              }
-            });
-
-            return cred.user;
-          }, onError: (error) {
-            ///TODO: The problem is that if names are null, email is going to be null as well.
-            print(error.runtimeType);
-            if (error.code == 'ERROR_USER_NOT_FOUND') {
-              return registerNewUser(
-                      appleIdCredential.email, appleIdCredential.email)
-                  .then((value) {
-                saveEmailAndPassword(email, password);
-
-                return value;
-              });
-            }
-            return null;
-          });
-        } else {
-          return firebaseAuth
-              .signInWithEmailAndPassword(email: email, password: password)
-              .then((cred) {
-            return cred.user;
-          }, onError: (error) {
-            if (error is FirebaseAuthException) {
-              if (error.code == 'user-not-found') {
-                return registerNewUser(
-                        appleIdCredential.email, appleIdCredential.email)
-                    .then((firebaseUser) async {
-                  saveEmailAndPassword(email, password);
-
-                  return firebaseUser;
-                }).whenComplete(() {
-                  FirebaseFirestore.instance
-                      .collection('appleIdToEmail')
-                      .doc(userId)
-                      .set({
-                    'email': email,
-                    'password': password,
-                  });
-                });
-              }
-            }
-            return null;
-          });
-        }
-      } else {
-        return Future.value(null);
-      }
-    } else {
-      print('Apple SignIn is not available for your device');
-      return Future.value(null);
+  Future<void> signOut() async {
+    await FirebaseAuth.instance.signOut();
+    if (_googleInitialization != null) {
+      await GoogleSignIn.instance.signOut();
     }
   }
 
-  Future<User> signInGoogle() async {
-    final firebaseAuth = FirebaseAuth.instance;
+  Future<void> forgetPassword(String email) =>
+      FirebaseAuth.instance.sendPasswordResetEmail(email: email);
 
-    final googleUser = await googleSignIn.signIn().then((value) {
-      return value;
-    }, onError: (_) {
-      return null;
-    });
-
-    if (googleUser == null) return null;
-
-    final email = googleUser.email;
-    final password = email;
-
-    return firebaseAuth
-        .signInWithEmailAndPassword(email: email, password: email)
-        .then((cred) {
-      FirestoreProvider.instance.isUpgradable().then((isUpgradable) {
-        if (isUpgradable) {
-          FirestoreProvider.instance.fetchAll();
-        }
-      });
-
-      return cred.user;
-    }, onError: (error) {
-      if (error is FirebaseAuthException) {
-        if (error.code == "user-not-found") {
-          return registerNewUser(email, password).then((firebaseUser) {
-            saveEmailAndPassword(email, password);
-
-            return firebaseUser;
-          });
-        }
-      }
-      return null;
-    });
+  Future<User?> signInApple() async {
+    if (!await SignInWithApple.isAvailable()) {
+      throw UnsupportedError('Apple sign-in is unavailable on this device.');
+    }
+    final Random random = Random.secure();
+    final String nonce = base64Url.encode(
+      List<int>.generate(32, (_) => random.nextInt(256)),
+    );
+    try {
+      final AuthorizationCredentialAppleID appleCredential =
+          await SignInWithApple.getAppleIDCredential(
+            scopes: <AppleIDAuthorizationScopes>[
+              AppleIDAuthorizationScopes.email,
+              AppleIDAuthorizationScopes.fullName,
+            ],
+            nonce: sha256.convert(utf8.encode(nonce)).toString(),
+          );
+      final OAuthCredential credential = OAuthProvider('apple.com')
+          .credential(idToken: appleCredential.identityToken, rawNonce: nonce);
+      return await _signInWithCredential(credential);
+    } on SignInWithAppleAuthorizationException catch (error) {
+      if (error.code == AuthorizationErrorCode.canceled) return null;
+      rethrow;
+    }
   }
 
-  ///Store the email and password in shared preferences
-  static Future saveEmailAndPassword(String email, String password) async {
-    final sharedPrefs = await SharedPreferences.getInstance();
-    sharedPrefs.setString(emailKey, email);
-    sharedPrefs.setString(pwKey, password);
+  Future<User?> signInGoogle() async {
+    _googleInitialization ??= GoogleSignIn.instance.initialize();
+    await _googleInitialization;
+    try {
+      final GoogleSignInAccount account = await GoogleSignIn.instance
+          .authenticate();
+      final OAuthCredential credential = GoogleAuthProvider.credential(
+        idToken: account.authentication.idToken,
+      );
+      return await _signInWithCredential(credential);
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) return null;
+      rethrow;
+    }
+  }
+
+  Future<User?> _signInWithCredential(AuthCredential credential) async {
+    final UserCredential result = await FirebaseAuth.instance
+        .signInWithCredential(credential);
+    final User? user = result.user;
+    if (user == null) return null;
+    await uploadUser(user);
+    if (result.additionalUserInfo?.isNewUser ?? false) {
+      FirestoreProvider.instance.uploadAll();
+    } else {
+      await checkForUpdates();
+    }
+    return user;
   }
 }
 
-const String isSelfKey = 'isSelf';
 const String usersKey = 'users';
-const String messagesKey = 'messages';
-const String postsKey = 'post';
-const String chatsKey = 'chats';
-const String senderIdKey = 'sender';
-const String msgKey = 'messages';
-const String timestampKey = 'timestamp';
 const String emailKey = 'email';
 const String passwordKey = 'password';
 const String pwKey = 'password';
-const String msgTextKey = 'text';

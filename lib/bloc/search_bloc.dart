@@ -1,12 +1,12 @@
+import 'package:kanji_dictionary/bloc/kanji_bloc.dart';
+import 'package:kanji_dictionary/utils/string_extension.dart';
 import 'package:rxdart/rxdart.dart';
-
-import '../utils/string_extension.dart';
-import 'kanji_bloc.dart';
 
 enum SearchFor { meaning, pronunciation, kanji }
 
 class SearchBloc {
-  final _resultsFetcher = BehaviorSubject<List<Kanji>>();
+  final BehaviorSubject<List<Kanji>> _resultsFetcher =
+      BehaviorSubject<List<Kanji>>();
 
   Stream<List<Kanji>> get results => _resultsFetcher.stream;
 
@@ -15,32 +15,32 @@ class SearchBloc {
   Map<String, Kanji> get _allKanjisMap => KanjiBloc.instance.allKanjisMap;
 
   void clear() {
-    _resultsFetcher.drain();
-    _resultsFetcher.sink.add([]);
+    _resultsFetcher.drain<void>();
+    _resultsFetcher.sink.add(<Kanji>[]);
   }
 
   void search(String text) {
-    if (text == null || text.isEmpty) {
+    if (text.isEmpty) {
       _resultsFetcher.sink.add(_allKanjisList);
       return;
     }
 
-    final kanjiSet = <Kanji>{};
-    var hiraganaText = '';
-    var katakanaText = '';
+    final Set<Kanji> kanjiSet = <Kanji>{};
+    String hiraganaText = '';
+    String katakanaText = '';
 
     if (text.isAllKanji()) {
-      for (var i in Iterable.generate(text.length)) {
-        final kanjiStr = text[i];
+      for (final int i in Iterable<int>.generate(text.length)) {
+        final String kanjiStr = text[i];
         if (_allKanjisMap.containsKey(kanjiStr)) {
-          kanjiSet.add(_allKanjisMap[kanjiStr]);
+          kanjiSet.add(_allKanjisMap[kanjiStr]!);
         }
       }
 
       _resultsFetcher.add(kanjiSet.toList());
       return;
     } else if (text.isAllLatin()) {
-      for (var kanji in _allKanjisList) {
+      for (final Kanji kanji in _allKanjisList) {
         if (kanji.meaning.contains(text)) {
           kanjiSet.add(kanji);
         }
@@ -57,16 +57,16 @@ class SearchBloc {
       hiraganaText = text.toHiragana();
     }
 
-    for (var kanji in _allKanjisList) {
+    for (final Kanji kanji in _allKanjisList) {
       if (hiraganaText.isEmpty) {
         if (kanji.meaning.contains(text)) {
           kanjiSet.add(kanji);
           continue;
         }
 
-        var matched = false;
+        bool matched = false;
 
-        for (var word in kanji.onyomiWords) {
+        for (final Word word in kanji.onyomiWords) {
           if (word.meanings.contains(text)) {
             kanjiSet.add(kanji);
             matched = true;
@@ -76,7 +76,7 @@ class SearchBloc {
 
         if (matched) continue;
 
-        for (var word in kanji.kunyomiWords) {
+        for (final Word word in kanji.kunyomiWords) {
           if (word.meanings.contains(text)) {
             kanjiSet.add(kanji);
             matched = true;
@@ -88,7 +88,9 @@ class SearchBloc {
       }
 
       if (katakanaText.isNotEmpty) {
-        final onyomiMatch = kanji.onyomi.where((str) => str == katakanaText);
+        final Iterable<String> onyomiMatch = kanji.onyomi.where(
+          (String str) => str == katakanaText,
+        );
         if (onyomiMatch.isNotEmpty) {
           kanjiSet.add(kanji);
           continue;
@@ -96,7 +98,9 @@ class SearchBloc {
       }
 
       if (hiraganaText.isNotEmpty) {
-        final kunyomiMatch = kanji.kunyomi.where((str) => str == hiraganaText);
+        final Iterable<String> kunyomiMatch = kanji.kunyomi.where(
+          (String str) => str == hiraganaText,
+        );
         if (kunyomiMatch.isNotEmpty) {
           kanjiSet.add(kanji);
           continue;
@@ -104,14 +108,18 @@ class SearchBloc {
       }
 
       if (hiraganaText.isEmpty) {
-        final onyomiWords = kanji.onyomiWords.where((word) =>
-            word.meanings.contains(text) || word.wordText.contains(text));
+        final Iterable<Word> onyomiWords = kanji.onyomiWords.where(
+          (Word word) =>
+              word.meanings.contains(text) || word.wordText.contains(text),
+        );
         if (onyomiWords.isNotEmpty) {
           kanjiSet.add(kanji);
           continue;
         }
-        final kunyomiWords = kanji.kunyomiWords.where((word) =>
-            word.meanings.contains(text) || word.wordText.contains(text));
+        final Iterable<Word> kunyomiWords = kanji.kunyomiWords.where(
+          (Word word) =>
+              word.meanings.contains(text) || word.wordText.contains(text),
+        );
         if (kunyomiWords.isNotEmpty) {
           kanjiSet.add(kanji);
           continue;
@@ -122,40 +130,46 @@ class SearchBloc {
     _resultsFetcher.sink.add(kanjiSet.toList());
   }
 
-  void filter(Map<int, bool> jlptMap, Map<int, bool> gradeMap,
-      Map<String, bool> radicalsMap) {
-    final list = <Kanji>[];
+  void filter(
+    Map<int, bool> jlptMap,
+    Map<int, bool> gradeMap,
+    Map<String, bool> radicalsMap,
+  ) {
+    final List<Kanji> list = <Kanji>[];
 
     clear();
 
-    _filterKanjiStream(jlptMap, gradeMap, radicalsMap).listen((kanji) {
+    _filterKanjiStream(jlptMap, gradeMap, radicalsMap).listen((Kanji? kanji) {
       if (kanji == null) {
         _resultsFetcher.sink.add(_allKanjisList);
       } else {
-        list.add(kanji);
-
-        list.sort((a, b) => a.strokes.compareTo(b.strokes));
+        list
+          ..add(kanji)
+          ..sort((Kanji a, Kanji b) => a.strokes.compareTo(b.strokes));
 
         _resultsFetcher.sink.add(list);
       }
     });
   }
 
-  Stream<Kanji> _filterKanjiStream(Map<int, bool> jlptMap,
-      Map<int, bool> gradeMap, Map<String, bool> radicalsMap) async* {
-    final jlptIsEmpty = !jlptMap.containsValue(true),
-        gradeIsEmpty = !gradeMap.containsValue(true),
-        radicalIsEmpty = !radicalsMap.containsValue(true);
+  Stream<Kanji?> _filterKanjiStream(
+    Map<int, bool> jlptMap,
+    Map<int, bool> gradeMap,
+    Map<String, bool> radicalsMap,
+  ) async* {
+    final bool jlptIsEmpty = !jlptMap.containsValue(true);
+    final bool gradeIsEmpty = !gradeMap.containsValue(true);
+    final bool radicalIsEmpty = !radicalsMap.containsValue(true);
 
     if (jlptIsEmpty && gradeIsEmpty && radicalIsEmpty) {
       yield null;
     } else {
-      for (var kanji in _allKanjisList) {
-        //if (kanji.jlpt == 0) continue;
-
-        if ((jlptIsEmpty || jlptMap[kanji.jlpt]) &&
-            (gradeIsEmpty || gradeMap[kanji.grade]) &&
-            (radicalIsEmpty || radicalsMap[kanji.radicals])) yield kanji;
+      for (final Kanji kanji in _allKanjisList) {
+        if ((jlptIsEmpty || (jlptMap[kanji.jlpt] ?? false)) &&
+            (gradeIsEmpty || (gradeMap[kanji.grade] ?? false)) &&
+            (radicalIsEmpty || (radicalsMap[kanji.radicals] ?? false))) {
+          yield kanji;
+        }
       }
     }
   }

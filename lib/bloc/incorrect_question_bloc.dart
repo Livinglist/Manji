@@ -1,21 +1,20 @@
+import 'package:kanji_dictionary/resource/repository.dart';
 import 'package:rxdart/rxdart.dart';
 
-import '../models/question.dart';
-import '../resource/repository.dart';
-
-export '../models/question.dart';
+export 'package:kanji_dictionary/models/question.dart';
 
 class IqBloc {
-  final _iqFetcher = BehaviorSubject<List<Question>>();
+  final BehaviorSubject<List<Question>> _iqFetcher =
+      BehaviorSubject<List<Question>>();
 
-  List<Question> _qs = [];
+  List<Question> _qs = <Question>[];
   Stream<List<Question>> get incorrectQuestions => _iqFetcher.stream;
 
   List<Kanji> get kanjisContainedInQuiz =>
-      _qs.map((q) => q.targetedKanji).toList();
+      _qs.map((Question q) => q.targetedKanji).toList();
 
   void getAllIncorrectQuestions() {
-    repo.getIncorrectQuestions().then((qs) {
+    repo.getIncorrectQuestions().then((List<Question> qs) {
       _qs = qs;
       _iqFetcher.sink.add(_qs);
     });
@@ -23,8 +22,6 @@ class IqBloc {
 
   void addIncorrectQuestions(List<Question> questions) {
     repo.addIncorrectQuestions(questions).whenComplete(() {
-      print("complete");
-      print(questions);
       _qs.addAll(questions);
       _iqFetcher.sink.add(_qs);
     });
@@ -38,7 +35,7 @@ class IqBloc {
   }
 
   void deleteAllIncorrectQuestions() {
-    for (var q in _qs) {
+    for (final Question q in _qs) {
       repo.deleteIncorrectQuestion(q);
     }
     _qs.clear();
@@ -50,4 +47,4 @@ class IqBloc {
   }
 }
 
-final iqBloc = IqBloc();
+final IqBloc iqBloc = IqBloc();

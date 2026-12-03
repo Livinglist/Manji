@@ -1,19 +1,20 @@
-import 'package:flutter/material.dart' show ThemeMode;
+import 'package:kanji_dictionary/models/font_selection.dart';
+import 'package:kanji_dictionary/resource/shared_preferences_provider.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:rxdart/rxdart.dart';
 
-import '../models/font_selection.dart';
-import '../resource/shared_preferences_provider.dart';
-
-export '../models/font_selection.dart';
-export '../resource/constants.dart';
+export 'package:kanji_dictionary/models/font_selection.dart';
+export 'package:kanji_dictionary/resource/constants.dart';
 
 class SettingsBloc {
-  final _themeModeFetcher = BehaviorSubject<ThemeMode>();
-  final _fontFetcher = BehaviorSubject<FontSelection>();
-
   SettingsBloc._();
 
-  static final instance = SettingsBloc._();
+  final BehaviorSubject<ThemeMode> _themeModeFetcher =
+      BehaviorSubject<ThemeMode>();
+  final BehaviorSubject<FontSelection> _fontFetcher =
+      BehaviorSubject<FontSelection>();
+
+  static final SettingsBloc instance = SettingsBloc._();
 
   Stream<ThemeMode> get themeMode => _themeModeFetcher.stream;
 
@@ -22,9 +23,10 @@ class SettingsBloc {
   FontSelection tempFontSelection = FontSelection.handwriting;
 
   void init() {
-    SharedPreferencesProvider.instance.themeMode
-        .then((val) => _themeModeFetcher.sink.add(val));
-    SharedPreferencesProvider.instance.fontSelection.then((val) {
+    SharedPreferencesProvider.instance.themeMode.then(
+      (ThemeMode val) => _themeModeFetcher.sink.add(val),
+    );
+    SharedPreferencesProvider.instance.fontSelection.then((FontSelection val) {
       tempFontSelection = val;
       _fontFetcher.sink.add(val);
     });
