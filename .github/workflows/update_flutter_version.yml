@@ -1,0 +1,89 @@
+name: Update Flutter Version
+
+on:
+  schedule:
+    - cron: '0 15 * * *'
+  workflow_dispatch:
+    inputs:
+      flutter_version:
+        description: Exact Flutter version (empty selects the current stable release)
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-flutter-version
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Check and update Flutter
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          lfs: true
+          persist-credentials: false
+
+      - name: Check CI helpers
+        run: python3 -m unittest discover -s scripts/ci -p 'test_*.py'
+
+      - name: Resolve the requested or current stable version
+        id: target
+        env:
+          FLUTTER_VERSION_INPUT: ${{ inputs.flutter_version }}
+        run: |
+          python3 scripts/ci/flutter_sdk_update.py resolve \
+            --requested "$FLUTTER_VERSION_INPUT" \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Update both Flutter pins
+        if: steps.target.outputs.up_to_date == 'false'
+        env:
+          FLUTTER_VERSION: ${{ steps.target.outputs.flutter_version }}
+        run: python3 scripts/ci/flutter_sdk_update.py update "$FLUTTER_VERSION"
+
+      - name: Set up the requested Flutter SDK
+        if: steps.target.outputs.up_to_date == 'false'
+        uses: ./.github/actions/setup-flutter
+
+      - name: Refresh dependencies and validate the upgrade
+        if: steps.target.outputs.up_to_date == 'false'
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed lib test font_awesome_flutter/lib
+          flutter analyze
+          flutter test
+
+      # GITHUB_TOKEN-created PRs do not start pull_request workflows. Checks run
+      # above before creating/updating this automation-owned draft PR branch.
+      - name: Open or update the Flutter upgrade PR
+        if: steps.target.outputs.up_to_date == 'false'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          base: ${{ github.event.repository.default_branch }}
+          branch: automation/flutter-stable
+          delete-branch: true
+          draft: true
+          commit-message: 'chore(flutter): bump Flutter to ${{ steps.target.outputs.flutter_version }}'
+          title: 'chore(flutter): bump Flutter to ${{ steps.target.outputs.flutter_version }}'
+          body: |
+            Update Flutter from `${{ steps.target.outputs.current_version }}` to `${{ steps.target.outputs.flutter_version }}`.
+
+            - Synchronize `environment.flutter` in `pubspec.yaml` and `.fvmrc`.
+            - Refresh `pubspec.lock` with the selected SDK.
+            - Keep the existing Dart SDK constraint; incompatible changes require manual migration.
+
+            Dependency resolution, formatting, analysis, and tests passed in the updater workflow. GitHub does not trigger PR workflows for a PR created with `GITHUB_TOKEN`, so those checks run before this draft is opened. Native builds, publishing, and device testing remain review steps.
+          add-paths: |
+            pubspec.yaml
+            pubspec.lock
+            .fvmrc

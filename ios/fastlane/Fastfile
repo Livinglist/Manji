@@ -1,0 +1,97 @@
+default_platform(:ios)
+
+APP_IDENTIFIER = 'jiaqifeng.kanjiDictionary'
+DEVELOPER_TEAM_ID = 'QMWX3X2NF7'
+PROJECT_ROOT = File.expand_path('../..', __dir__)
+IOS_ROOT = File.join(PROJECT_ROOT, 'ios')
+ARCHIVE_DIRECTORY = File.join(PROJECT_ROOT, 'build', 'ios', 'archive')
+
+def required_env(name)
+  value = ENV[name].to_s
+  UI.user_error!("Set #{name} before publishing iOS.") if value.empty?
+  value
+end
+
+platform :ios do
+  desc 'Build a signed IPA and optionally upload it to TestFlight'
+  lane :beta do
+    version = required_env('MANJI_BUILD_NAME')
+    UI.user_error!('MANJI_BUILD_NAME must have the form 3.0.0.') unless version.match?(/\A\d+\.\d+\.\d+\z/)
+
+    setup_ci if ENV['CI']
+
+    api_key = app_store_connect_api_key(
+      key_id: required_env('APP_STORE_CONNECT_API_KEY_ID'),
+      issuer_id: required_env('APP_STORE_CONNECT_ISSUER_ID'),
+      key_content: required_env('APP_STORE_CONNECT_API_KEY_KEY')
+    )
+
+    sync_code_signing(
+      type: 'appstore',
+      app_identifier: [APP_IDENTIFIER],
+      readonly: true,
+      api_key: api_key
+    )
+
+    requested_build = ENV['MANJI_BUILD_NUMBER'].to_s
+    if requested_build.empty?
+      build_number = latest_testflight_build_number(
+        api_key: api_key,
+        app_identifier: APP_IDENTIFIER,
+        version: version,
+        initial_build_number: 0
+      ) + 1
+    else
+      UI.user_error!('MANJI_BUILD_NUMBER must be a positive integer.') unless requested_build.match?(/\A[1-9]\d*\z/)
+      build_number = requested_build.to_i
+    end
+
+    flutter_args = [
+      'flutter', 'build', 'ios', '--config-only', '--release', '--no-pub', '--no-codesign',
+      '--build-name', version, '--build-number', build_number.to_s
+    ]
+    endpoint = ENV['MANJI_OCR_ENDPOINT'].to_s
+    flutter_args << "--dart-define=MANJI_OCR_ENDPOINT=#{endpoint}" unless endpoint.empty?
+    sh(*flutter_args, chdir: PROJECT_ROOT)
+    cocoapods(podfile: File.join(IOS_ROOT, 'Podfile'), clean_install: true)
+
+    profile_name = ENV.fetch("sigh_#{APP_IDENTIFIER}_appstore_profile-name")
+    signing_identity = ENV.fetch("sigh_#{APP_IDENTIFIER}_appstore_certificate-name")
+    update_code_signing_settings(
+      use_automatic_signing: false,
+      path: File.join(IOS_ROOT, 'Runner.xcodeproj'),
+      team_id: DEVELOPER_TEAM_ID,
+      code_sign_identity: signing_identity,
+      profile_name: profile_name,
+      bundle_identifier: APP_IDENTIFIER,
+      targets: ['Runner'],
+      build_configurations: ['Release']
+    )
+
+    ipa = build_app(
+      workspace: File.join(IOS_ROOT, 'Runner.xcworkspace'),
+      scheme: 'Runner',
+      configuration: 'Release',
+      export_method: 'app-store',
+      export_team_id: DEVELOPER_TEAM_ID,
+      export_options: {
+        signingStyle: 'manual',
+        provisioningProfiles: { APP_IDENTIFIER => profile_name }
+      },
+      output_directory: ARCHIVE_DIRECTORY,
+      output_name: 'Manji.ipa'
+    )
+    UI.user_error!('The signed IPA was not created.') unless ipa && File.file?(ipa)
+
+    if ENV['MANJI_UPLOAD_TO_TESTFLIGHT'] == 'true'
+      upload_to_testflight(
+        api_key: api_key,
+        app_identifier: APP_IDENTIFIER,
+        ipa: ipa,
+        skip_waiting_for_build_processing: true
+      )
+    else
+      UI.message('Signed IPA created; TestFlight upload was not requested.')
+    end
+  end
+end

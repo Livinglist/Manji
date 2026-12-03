@@ -1,0 +1,5 @@
+storage_mode('git')
+git_url(ENV['MATCH_GIT_URL'].to_s.empty? ? 'git@github.com:Livinglist/certificates.git' : ENV['MATCH_GIT_URL'])
+type('appstore')
+app_identifier(['jiaqifeng.kanjiDictionary'])
+readonly(true)
