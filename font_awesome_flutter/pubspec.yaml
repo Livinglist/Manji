@@ -1,21 +1,18 @@
 name: font_awesome_flutter
 description: The Font Awesome Icon pack available as Flutter Icons. Provides 1500 additional icons to use in your apps.
 maintainer: Brian Egan <brian@brianegan.com>
-authors:
-  - Flutter Community <community@flutter.zone>
-  - Brian Egan <brian@brianegan.com>
 homepage: https://github.com/fluttercommunity/font_awesome_flutter
 version: 8.7.0
 
 environment:
-  sdk: ">=2.0.0-dev.28.0 <3.0.0"
+  sdk: ">=3.14.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
 
 dev_dependencies:
-  recase: ^3.0.0
+  recase: ^4.1.0
 
 flutter:
   fonts:

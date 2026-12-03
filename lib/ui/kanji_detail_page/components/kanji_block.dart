@@ -1,22 +1,21 @@
-import 'package:flutter/material.dart';
+import 'package:kanji_dictionary/resource/constants.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
-import '../../../resource/constants.dart';
-
 class KanjiBlock extends StatefulWidget {
+  KanjiBlock({required this.kanjiStr, this.scaleFactor = 1})
+    : assert(kanjiStr.length == 1, 'Provide exactly one kanji.'),
+      super(key: UniqueKey());
+
   final String kanjiStr;
   final double scaleFactor;
-
-  KanjiBlock({this.kanjiStr, this.scaleFactor = 1})
-      : assert(kanjiStr != null && kanjiStr.length == 1),
-        super(key: UniqueKey());
 
   @override
   _KanjiBlockState createState() => _KanjiBlockState();
 }
 
 class _KanjiBlockState extends State<KanjiBlock> {
-  VideoPlayerController videoController;
+  VideoPlayerController? videoController;
   bool isPlaying = false;
 
   @override
@@ -26,28 +25,31 @@ class _KanjiBlockState extends State<KanjiBlock> {
     super.initState();
   }
 
-  void loadVideo() async {
+  Future<void> loadVideo() async {
     if (allVideoFiles.contains(widget.kanjiStr)) {
       setState(() {
-        videoController = VideoPlayerController.asset(
-            Uri.encodeFull('video/${widget.kanjiStr}.mp4'))
-          ..initialize().then((_) {
-            setState(() {});
-          })
-          ..addListener(() async {
-            if (videoController != null && mounted) {
-              if (await videoController.position >=
-                      videoController.value.duration &&
-                  isPlaying) {
-                videoController.pause();
-                videoController.seekTo(const Duration(seconds: 0));
+        videoController =
+            VideoPlayerController.asset(
+                Uri.encodeFull('video/${widget.kanjiStr}.mp4'),
+              )
+              ..initialize().then((_) {
+                setState(() {});
+              })
+              ..addListener(() async {
+                if (videoController != null && mounted) {
+                  if ((await videoController!.position ?? Duration.zero) >=
+                          videoController!.value.duration &&
+                      isPlaying) {
+                    await videoController!.pause();
+                    await videoController!.seekTo(Duration.zero);
+                    if (!mounted) return;
 
-                setState(() {
-                  isPlaying = false;
-                });
-              }
-            }
-          });
+                    setState(() {
+                      isPlaying = false;
+                    });
+                  }
+                }
+              });
       });
     }
   }
@@ -62,72 +64,74 @@ class _KanjiBlockState extends State<KanjiBlock> {
   Widget build(BuildContext context) {
     return Stack(
       children: <Widget>[
-        Positioned.fill(
-            child: Image.asset(
-          'data/matts.png',
-        )),
+        Positioned.fill(child: Image.asset('data/matts.png')),
         if (isPlaying == false)
           Align(
-            alignment: Alignment.center,
             child: Center(
-                child: Hero(
-                    tag: widget.kanjiStr,
-                    child: Material(
-                      //wrap the text in Material so that Hero transition doesn't glitch
-                      color: Colors.transparent,
-                      child: Text(
-                        widget.kanjiStr,
-                        style: const TextStyle(
-                            fontFamily: 'strokeOrders', fontSize: 128),
-                        textScaleFactor: widget.scaleFactor,
-                        textAlign: TextAlign.center,
-                      ),
-                    ))),
+              child: Hero(
+                tag: widget.kanjiStr,
+                child: Material(
+                  // Keep the text style stable during the Hero transition.
+                  color: Colors.transparent,
+                  child: Text(
+                    widget.kanjiStr,
+                    style: const TextStyle(
+                      fontFamily: 'strokeOrders',
+                      fontSize: 128,
+                    ),
+                    textScaler: TextScaler.linear(widget.scaleFactor),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ),
           ),
         if (videoController != null &&
-            videoController.value.isInitialized &&
+            videoController!.value.isInitialized &&
             isPlaying == true)
           Positioned.fill(
-              child: Center(
-                  child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: FutureBuilder(
-              future: videoController.initialize(),
-              builder: (_, snapshot) {
-                if (snapshot.connectionState == ConnectionState.done) {
-                  return AspectRatio(
-                    aspectRatio: videoController.value.aspectRatio,
-                    // Use the VideoPlayer widget to display the video.
-                    child: VideoPlayer(videoController),
-                  );
-                } else {
-                  return Container();
-                }
-              },
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: FutureBuilder<void>(
+                  future: videoController!.initialize(),
+                  builder: (_, AsyncSnapshot<void> snapshot) {
+                    if (snapshot.connectionState == ConnectionState.done) {
+                      return AspectRatio(
+                        aspectRatio: videoController!.value.aspectRatio,
+                        // Use the VideoPlayer widget to display the video.
+                        child: VideoPlayer(videoController!),
+                      );
+                    } else {
+                      return Container();
+                    }
+                  },
+                ),
+              ),
             ),
-          ))),
-        if (isPlaying)
-          Positioned.fill(
-              child: Image.asset(
-            'data/matts.png',
-          )),
+          ),
+        if (isPlaying) Positioned.fill(child: Image.asset('data/matts.png')),
         if (videoController != null &&
-            videoController.value.isInitialized &&
+            videoController!.value.isInitialized &&
             isPlaying == false)
           Positioned.fill(
-              child: Center(
-                  child: Opacity(
-                      opacity: 0.7,
-                      child: Material(
-                        child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                isPlaying = true;
-                                videoController.play();
-                              });
-                            },
-                            child: const Icon(Icons.play_arrow)),
-                      ))))
+            child: Center(
+              child: Opacity(
+                opacity: 0.7,
+                child: Material(
+                  child: InkWell(
+                    onTap: () {
+                      setState(() {
+                        isPlaying = true;
+                        videoController!.play();
+                      });
+                    },
+                    child: const Icon(Icons.play_arrow),
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

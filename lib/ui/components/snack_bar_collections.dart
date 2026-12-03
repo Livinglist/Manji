@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class WarningSnackBar extends SnackBar {
-  final String message;
+  WarningSnackBar({super.key, required this.message})
+    : super(backgroundColor: Colors.red, content: Text(message));
 
-  WarningSnackBar({this.message})
-      : super(backgroundColor: Colors.red, content: Text(message));
+  final String message;
 }

@@ -1,27 +1,32 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-
-import '../bloc/kana_bloc.dart';
-import 'components/furigana_text.dart';
+import 'package:kanji_dictionary/bloc/kana_bloc.dart';
+import 'package:kanji_dictionary/ui/components/furigana_text.dart';
+import 'package:material_ui/material_ui.dart';
 
 class KanaPage extends StatefulWidget {
+  const KanaPage({super.key});
+
   @override
-  State<StatefulWidget> createState() => KanaPageState();
+  State<KanaPage> createState() => KanaPageState();
 }
 
 class KanaPageState extends State<KanaPage> {
-  final flutterTts = FlutterTts();
+  final FlutterTts flutterTts = FlutterTts();
   bool showHandwritten = true;
 
   @override
   void initState() {
-    flutterTts.setIosAudioCategory(IosTextToSpeechAudioCategory.playAndRecord, [
-      IosTextToSpeechAudioCategoryOptions.allowBluetooth,
-      IosTextToSpeechAudioCategoryOptions.allowBluetoothA2DP,
-      IosTextToSpeechAudioCategoryOptions.mixWithOthers
-    ]);
-    flutterTts.setLanguage("ja");
+    flutterTts
+      ..setIosAudioCategory(
+        IosTextToSpeechAudioCategory.playAndRecord,
+        <IosTextToSpeechAudioCategoryOptions>[
+          IosTextToSpeechAudioCategoryOptions.allowBluetooth,
+          IosTextToSpeechAudioCategoryOptions.allowBluetoothA2DP,
+          IosTextToSpeechAudioCategoryOptions.mixWithOthers,
+        ],
+      )
+      ..setLanguage('ja');
 
     super.initState();
   }
@@ -35,138 +40,165 @@ class KanaPageState extends State<KanaPage> {
         appBar: AppBar(
           title: FuriganaText(
             text: '仮名',
-            tokens: [Token(text: '仮名', furigana: 'かな')],
+            tokens: <Token>[Token(text: '仮名', furigana: 'かな')],
             style: const TextStyle(fontSize: 20),
           ),
-          bottom: const TabBar(tabs: [
-            Tab(
-              text: 'ひらがな',
-            ),
-            Tab(
-              text: 'カタカナ',
-            )
-          ]),
-          actions: [
+          bottom: const TabBar(
+            tabs: <Widget>[
+              Tab(text: 'ひらがな'),
+              Tab(text: 'カタカナ'),
+            ],
+          ),
+          actions: <Widget>[
             IconButton(
-              icon: Icon(showHandwritten
-                  ? FontAwesomeIcons.book
-                  : FontAwesomeIcons.signature),
+              icon: Icon(
+                showHandwritten
+                    ? FontAwesomeIcons.book
+                    : FontAwesomeIcons.signature,
+              ),
               onPressed: () =>
                   setState(() => showHandwritten = !showHandwritten),
-            )
+            ),
           ],
         ),
-        body: TabBarView(children: [
-          StreamBuilder(
-            stream: kanaBloc.hiragana,
-            builder: (_, snapshot) {
-              if (snapshot.hasData) {
-                final hiraganas = snapshot.data;
-                return KanaGridView(
-                  kanas: hiraganas,
-                  showHandwritten: showHandwritten,
-                  onTap: flutterTts.speak,
-                );
-              } else {
-                return const Center(child: CircularProgressIndicator());
-              }
-            },
-          ),
-          StreamBuilder(
-            stream: kanaBloc.katakana,
-            builder: (_, snapshot) {
-              if (snapshot.hasData) {
-                final katakana = snapshot.data;
-                return KanaGridView(
-                  kanas: katakana,
-                  showHandwritten: showHandwritten,
-                  onTap: flutterTts.speak,
-                );
-              } else {
-                return const Center(child: CircularProgressIndicator());
-              }
-            },
-          )
-        ]),
+        body: TabBarView(
+          children: <Widget>[
+            StreamBuilder<List<Hiragana>>(
+              stream: kanaBloc.hiragana,
+              builder:
+                  (BuildContext _, AsyncSnapshot<List<Hiragana>> snapshot) {
+                    if (snapshot.hasData) {
+                      final List<Hiragana> hiraganas = snapshot.data!;
+                      return KanaGridView(
+                        kanas: hiraganas,
+                        showHandwritten: showHandwritten,
+                        onTap: flutterTts.speak,
+                      );
+                    } else {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                  },
+            ),
+            StreamBuilder<List<Katakana>>(
+              stream: kanaBloc.katakana,
+              builder:
+                  (BuildContext _, AsyncSnapshot<List<Katakana>> snapshot) {
+                    if (snapshot.hasData) {
+                      final List<Katakana> katakana = snapshot.data!;
+                      return KanaGridView(
+                        kanas: katakana,
+                        showHandwritten: showHandwritten,
+                        onTap: flutterTts.speak,
+                      );
+                    } else {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                  },
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 class KanaGridView extends StatelessWidget {
+  const KanaGridView({
+    required this.kanas,
+    required this.showHandwritten,
+    required this.onTap,
+    super.key,
+  });
+
   final List<Kana> kanas;
   final bool showHandwritten;
   final ValueChanged<String> onTap;
 
-  KanaGridView({this.kanas, this.showHandwritten, this.onTap})
-      : assert(kanas != null);
-
   @override
   Widget build(BuildContext context) {
-    print(MediaQuery.of(context).size.width);
-    return Container(
+    return SizedBox(
       height: MediaQuery.of(context).size.height,
       child: GridView.count(
         shrinkWrap: true,
         crossAxisCount: 5,
-        children: List.generate(kanas.length, (index) {
+        children: List<Widget>.generate(kanas.length, (int index) {
           return Center(
-              child: InkWell(
-            onTap: () => onTap(kanas[index].kana),
-            child: showHandwritten
-                ? Container(
-                    width: MediaQuery.of(context).size.width / 5,
-                    height: MediaQuery.of(context).size.width / 5,
-                    child: Center(
-                      child: Stack(
-                        children: <Widget>[
-                          Align(
-                            alignment: Alignment.center,
-                            child: Text(
-                              kanas[index].kana ?? '',
-                              style: const TextStyle(
+            child: InkWell(
+              onTap: () => onTap(kanas[index].kana),
+              child: showHandwritten
+                  ? SizedBox(
+                      width: MediaQuery.of(context).size.width / 5,
+                      height: MediaQuery.of(context).size.width / 5,
+                      child: Center(
+                        child: Stack(
+                          children: <Widget>[
+                            Align(
+                              child: Text(
+                                kanas[index].kana,
+                                style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 36,
-                                  fontFamily: 'Ai'),
-                              textScaleFactor:
+                                  fontFamily: 'Ai',
+                                ),
+                                textScaler: TextScaler.linear(
                                   MediaQuery.of(context).size.width / 375,
+                                ),
+                              ),
                             ),
-                          ),
-                          Align(
+                            Align(
                               alignment: Alignment.bottomCenter,
-                              child: Text(kanas[index].pron ?? '',
-                                  style: const TextStyle(
-                                      color: Colors.white70, fontSize: 12),
-                                  textScaleFactor:
-                                      MediaQuery.of(context).size.width / 375))
-                        ],
-                      ),
-                    ))
-                : Container(
-                    width: MediaQuery.of(context).size.width / 5,
-                    height: MediaQuery.of(context).size.width / 5,
-                    child: Center(
-                      child: Stack(
-                        children: <Widget>[
-                          Align(
-                            alignment: Alignment.center,
-                            child: Text(kanas[index].kana ?? '',
+                              child: Text(
+                                kanas[index].pron,
                                 style: const TextStyle(
-                                    color: Colors.white, fontSize: 36),
-                                textScaleFactor:
-                                    MediaQuery.of(context).size.width / 375),
-                          ),
-                          Align(
-                              alignment: Alignment.bottomCenter,
-                              child: Text(kanas[index].pron ?? '',
-                                  style: const TextStyle(
-                                      color: Colors.white70, fontSize: 12),
-                                  textScaleFactor:
-                                      MediaQuery.of(context).size.width / 375))
-                        ],
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                ),
+                                textScaler: TextScaler.linear(
+                                  MediaQuery.of(context).size.width / 375,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    )),
-          ));
+                    )
+                  : SizedBox(
+                      width: MediaQuery.of(context).size.width / 5,
+                      height: MediaQuery.of(context).size.width / 5,
+                      child: Center(
+                        child: Stack(
+                          children: <Widget>[
+                            Align(
+                              child: Text(
+                                kanas[index].kana,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 36,
+                                ),
+                                textScaler: TextScaler.linear(
+                                  MediaQuery.of(context).size.width / 375,
+                                ),
+                              ),
+                            ),
+                            Align(
+                              alignment: Alignment.bottomCenter,
+                              child: Text(
+                                kanas[index].pron,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                ),
+                                textScaler: TextScaler.linear(
+                                  MediaQuery.of(context).size.width / 375,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+            ),
+          );
         }),
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'font_awesome_flutter.dart';
+
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 /// Creates an Icon Widget that works for non-material Icons, such as the
 /// Font Awesome Icons.
@@ -15,16 +16,15 @@ import 'font_awesome_flutter.dart';
 class FaIcon extends StatelessWidget {
   /// Creates an icon.
   ///
-  /// The [size] and [color] default to the value given by the current [IconTheme].
+  /// Uses the size and color of the current icon theme by default.
   const FaIcon(
     this.icon, {
-    Key key,
+    super.key,
     this.size,
     this.color,
     this.semanticLabel,
     this.textDirection,
-  })  : assert(icon != null),
-        super(key: key);
+  });
 
   /// The icon to display. The available icons are described in
   /// [FontAwesomeIcons].
@@ -32,23 +32,23 @@ class FaIcon extends StatelessWidget {
 
   /// The font size of the icon.
   ///
-  /// Defaults to the current [IconTheme] size, if any. If there is no
-  /// [IconTheme], or it does not specify an explicit size, then it defaults to
+  /// Defaults to the current IconTheme size, if any. If there is no
+  /// IconTheme, or it does not specify an explicit size, then it defaults to
   /// 24.0.
   ///
-  /// If this [FaIcon] is being placed inside an [IconButton], then use
-  /// [IconButton.iconSize] instead, so that the [IconButton] can make the
-  /// splash area the appropriate size as well. The [IconButton] uses an
-  /// [IconTheme] to pass down the size to the [FaIcon].
-  final double size;
+  /// If this [FaIcon] is being placed inside an IconButton, then use
+  /// IconButton.iconSize instead, so that the IconButton can make the
+  /// splash area the appropriate size as well. The IconButton uses an
+  /// IconTheme to pass down the size to the [FaIcon].
+  final double? size;
 
   /// The color to use when drawing the icon.
   ///
-  /// Defaults to the current [IconTheme] color, if any.
+  /// Defaults to the current IconTheme color, if any.
   ///
   /// The given color will be adjusted by the opacity of the current
-  /// [IconTheme], if any.
-  final Color color;
+  /// IconTheme, if any.
+  final Color? color;
 
   /// Semantic label for the icon.
   ///
@@ -57,9 +57,9 @@ class FaIcon extends StatelessWidget {
   ///
   /// See also:
   ///
-  ///  * [Semantics.label], which is set to [semanticLabel] in the underlying
+  ///  * Semantics.label, which is set to [semanticLabel] in the underlying
   ///    [Semantics] widget.
-  final String semanticLabel;
+  final String? semanticLabel;
 
   /// The text direction to use for rendering the icon.
   ///
@@ -74,29 +74,26 @@ class FaIcon extends StatelessWidget {
   /// This property has no effect if the [icon]'s [IconData.matchTextDirection]
   /// field is false, but for consistency a text direction value must always be
   /// specified, either directly using this property or using [Directionality].
-  final TextDirection textDirection;
+  final TextDirection? textDirection;
 
   @override
   Widget build(BuildContext context) {
-    assert(this.textDirection != null || debugCheckHasDirectionality(context));
+    assert(
+      this.textDirection != null || debugCheckHasDirectionality(context),
+      'A text direction is required.',
+    );
     final TextDirection textDirection =
         this.textDirection ?? Directionality.of(context);
 
     final IconThemeData iconTheme = IconTheme.of(context);
 
-    final double iconSize = size ?? iconTheme.size;
+    final double iconSize = size ?? iconTheme.size ?? 24;
 
-    if (icon == null) {
-      return Semantics(
-        label: semanticLabel,
-        child: SizedBox(width: iconSize, height: iconSize),
-      );
+    final double iconOpacity = iconTheme.opacity ?? 1;
+    Color iconColor = color ?? iconTheme.color ?? const Color(0xFF000000);
+    if (iconOpacity != 1.0) {
+      iconColor = iconColor.withValues(alpha: iconColor.a * iconOpacity);
     }
-
-    final double iconOpacity = iconTheme.opacity;
-    Color iconColor = color ?? iconTheme.color;
-    if (iconOpacity != 1.0)
-      iconColor = iconColor.withOpacity(iconColor.opacity * iconOpacity);
 
     Widget iconWidget = RichText(
       overflow: TextOverflow.visible, // Never clip.
@@ -118,12 +115,11 @@ class FaIcon extends StatelessWidget {
       switch (textDirection) {
         case TextDirection.rtl:
           iconWidget = Transform(
-            transform: Matrix4.identity()..scale(-1.0, 1.0, 1.0),
+            transform: Matrix4.identity()..scaleByDouble(-1, 1, 1, 1),
             alignment: Alignment.center,
             transformHitTests: false,
             child: iconWidget,
           );
-          break;
         case TextDirection.ltr:
           break;
       }
@@ -131,18 +127,16 @@ class FaIcon extends StatelessWidget {
 
     return Semantics(
       label: semanticLabel,
-      child: ExcludeSemantics(
-        child: iconWidget,
-      ),
+      child: ExcludeSemantics(child: iconWidget),
     );
   }
 
   @override
   void debugFillProperties(DiagnosticPropertiesBuilder properties) {
     super.debugFillProperties(properties);
-    properties.add(
-        IconDataProperty('icon', icon, ifNull: '<empty>', showName: false));
-    properties.add(DoubleProperty('size', size, defaultValue: null));
-    properties.add(ColorProperty('color', color, defaultValue: null));
+    properties
+      ..add(IconDataProperty('icon', icon, ifNull: '<empty>', showName: false))
+      ..add(DoubleProperty('size', size, defaultValue: null))
+      ..add(ColorProperty('color', color, defaultValue: null));
   }
 }

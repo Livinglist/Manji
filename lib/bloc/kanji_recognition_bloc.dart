@@ -1,28 +1,35 @@
+import 'package:kanji_dictionary/bloc/kanji_bloc.dart';
+import 'package:kanji_dictionary/ui/kanji_recognize_page/resource/brain.dart';
 import 'package:rxdart/rxdart.dart';
 
-import '../bloc/kanji_bloc.dart';
-import '../ui/kanji_recognize_page/resource/brain.dart';
-
 class KanjiRecognitionBloc {
-  final _predictedKanjiFetcher = PublishSubject<List<Kanji>>();
-  final _brain = AppBrain();
+  KanjiRecognitionBloc({AppBrain? brain}) : _brain = brain ?? AppBrain();
+
+  final PublishSubject<List<Kanji>> _predictedKanjiFetcher =
+      PublishSubject<List<Kanji>>();
+  final AppBrain _brain;
 
   Stream<List<Kanji>> get predictedKanji => _predictedKanjiFetcher.stream;
 
-  KanjiRecognitionBloc() {
-    _brain.loadModel();
-  }
-
-  void predict(List<Offset> points, double canvasSize) {
-    _brain.processCanvasPoints(points, canvasSize).then((predicts) {
-      final temp = <Kanji>[];
-      for (var p in predicts) {
-        if (KanjiBloc.instance.allKanjisMap.containsKey(p['label'])) {
-          temp.add(KanjiBloc.instance.allKanjisMap[p['label']]);
-        }
+  Future<void> predict(List<Offset?> points, double canvasSize) async {
+    try {
+      final List<Map<String, Object?>> predictions = await _brain
+          .processCanvasPoints(List<Offset?>.of(points), canvasSize);
+      final List<Kanji> kanjis = predictions
+          .map(
+            (Map<String, Object?> prediction) =>
+                KanjiBloc.instance.allKanjisMap[prediction['label']],
+          )
+          .whereType<Kanji>()
+          .toList();
+      if (!_predictedKanjiFetcher.isClosed) {
+        _predictedKanjiFetcher.add(kanjis);
       }
-      _predictedKanjiFetcher.sink.add(temp);
-    });
+    } on Object catch (error, stackTrace) {
+      if (!_predictedKanjiFetcher.isClosed) {
+        _predictedKanjiFetcher.addError(error, stackTrace);
+      }
+    }
   }
 
   void dispose() {
@@ -30,4 +37,4 @@ class KanjiRecognitionBloc {
   }
 }
 
-final kanjiRecognizeBloc = KanjiRecognitionBloc();
+final KanjiRecognitionBloc kanjiRecognizeBloc = KanjiRecognitionBloc();

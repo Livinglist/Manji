@@ -1,19 +1,21 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:video_player/video_player.dart';
 
 class StrokeAnimationPlayer extends StatelessWidget {
+  const StrokeAnimationPlayer({
+    super.key,
+    required this.kanjiStr,
+    required this.videoController,
+  }) : assert(kanjiStr.length == 1, 'Provide exactly one kanji.');
+
   final String kanjiStr;
   final VideoPlayerController videoController;
 
-  StrokeAnimationPlayer({this.kanjiStr, this.videoController})
-      : assert(kanjiStr != null && kanjiStr.length == 1);
-
   @override
   Widget build(BuildContext context) {
-    if (videoController == null) return Container();
-    return FutureBuilder(
+    return FutureBuilder<void>(
       future: videoController.initialize(),
-      builder: (_, snapshot) {
+      builder: (_, AsyncSnapshot<void> snapshot) {
         if (snapshot.connectionState == ConnectionState.done) {
           return AspectRatio(
             aspectRatio: videoController.value.aspectRatio,

@@ -37,30 +37,125 @@ Therotically, Manji is cross-platform since it is powered by Flutter, but since 
 ## Getting Started
 
 1. Because the dictionary file exceeds the size limit of Github, `git-lfs` is used for storing the dictionary file. So make sure you have installed `git-lfs`.
-2. Clone this project and run `git-lfs fetch --all` in the project root folder.
-3. [Create a service account](https://cloud.google.com/compute/docs/access/create-enable-service-accounts-for-instances).
-4. Fill up the credential as shown below and save it as `google_api_credentials.dart` and move to Manji/lib/resource/.
+2. Clone this project and run `git lfs pull` in the project root folder.
+3. Configure Firebase and the app services described below.
+4. Run `flutter pub get`, then `flutter run`.
 
-```dart
-import 'package:googleapis_auth/auth_io.dart';
+## Development
 
-final credentials = ServiceAccountCredentials.fromJson(r'''
-{
-  "type": "service_account",
-  "project_id": "",
-  "private_key_id": "",
-  "private_key": "-----BEGIN PRIVATE KEY-----\n-----END PRIVATE KEY-----\n",
-  "client_email": "",
-  "client_id": "",
-  "auth_uri": "",
-  "token_uri": "",
-  "auth_provider_x509_cert_url": "",
-  "client_x509_cert_url": ""
-}
-''');
+Use **Flutter 3.50.1 stable / Dart 3.14.0** (also pinned in `.fvmrc` and CI).
+The analyzer follows [Hacki](https://github.com/Livinglist/Hacki)'s
+`very_good_analysis` 5.0.0 preset and overrides, with explicit types and package
+imports. Keep the existing BLoC/repository architecture; use `dart format` for
+formatting.
+
+```sh
+flutter pub get
+dart format --output=none --set-exit-if-changed lib test font_awesome_flutter/lib
+flutter analyze
+flutter test
+flutter build apk --debug
 ```
 
-5. [Setup Firebase for your project.](https://console.firebase.google.com/)
-6. (iOS) Download your `GoogleService-Info.plist` and move it to Manji/ios/Runner/.
-6. (Android) Download your `google-services.json` and move it to Manji/android/app/.
-7. Run the project using `flutter run`.
+Android CI uses JDK 21 with Java 17 source compatibility, compile SDK 37 (required
+by the current permission plugin), and the Flutter-managed target SDK version. iOS
+requires iOS 15 or newer and a current Xcode installation. Run `pod install` in
+`ios` on macOS to resolve the upgraded native plugins. The bundled Font Awesome
+package is retained to preserve the app's existing icon font and custom icons.
+
+### App services
+
+Firebase configuration is intentionally not committed. Supply
+`android/app/google-services.json` and `ios/Runner/GoogleService-Info.plist` for
+the existing application IDs before running the app. Enable Google and Apple
+providers in Firebase Authentication and configure each platform's OAuth
+capabilities/client IDs. Android debug compilation can run without Firebase
+configuration; running Firebase features cannot.
+
+Google and Apple login now use Firebase OAuth credentials. The old implementation
+created email/password accounts with an email address as the password. Existing
+users of those legacy accounts need an account-linking migration before OAuth
+sign-in can access their existing data. Keep the original Firebase project and
+plan that migration before releasing this upgrade.
+
+OCR no longer requires a service-account private key bundled in the application.
+Set `--dart-define=MANJI_OCR_ENDPOINT=https://your-backend.example/ocr` when
+building. The endpoint must verify the Firebase bearer ID token, accept a JSON
+`image` field containing the base64 image, call Vision with server-side
+credentials, and return `{"text": "recognized Japanese text"}`. OCR reports a
+configuration error when the endpoint is absent. No backend is deployed by this
+repository.
+
+Siri shortcuts use a small native iOS channel, including support for previously
+donated activities. Handwriting recognition uses `tflite_flutter` with the
+existing model, labels, and pixel normalization. These integrations, camera,
+purchases, authentication, and speech still require device testing before a
+release. Release signing credentials remain maintainer supplied.
+
+## GitHub Actions
+
+These workflows are adapted from [Hacki's workflows](https://github.com/Livinglist/Hacki/tree/master/.github/workflows).
+They use Manji's assets, package identifiers, Firebase configuration, and the
+shared Flutter setup action. `.fvmrc` and `environment.flutter` in `pubspec.yaml`
+must agree; CI checks both pins before installing the SDK.
+
+| Workflow | Trigger | Result |
+| --- | --- | --- |
+| Commit Guard | Pull requests, pushes to `master`, or manual run | Helper tests, formatting, analysis, Flutter tests, and a debug APK artifact. No signing secrets required. |
+| Build Android APK | Relevant changes pushed to `master`, or manual run | Signed APKs for each ABI and a signed AAB, retained as workflow artifacts for 30 days. |
+| Publish (iOS) | Manual run | Signed IPA and dSYM artifacts; optionally upload to TestFlight. |
+| Update Flutter Version | Daily at 15:00 UTC, or manual run | A draft PR that updates both Flutter pins and the dependency lockfile after checks pass. |
+
+Dependabot checks pub dependencies and GitHub Actions weekly, as in Hacki.
+Hacki's parser, server, server deployment, and website workflows are not used by
+Manji. No Google Play upload or public App Store release is configured.
+
+Configure these under **Settings → Secrets and variables → Actions** in the
+Manji repository. Matching secret names can be reused from Hacki's setup, but
+the keystore, Firebase files, and provisioning profile must belong to Manji.
+
+| Repository secret | Used by | Value |
+| --- | --- | --- |
+| `KEYSTORE_BASE64` | Android | Base64 of Manji's existing release keystore; keep the same signing identity for app updates. |
+| `STORE_PASSWORD`, `KEY_PASSWORD`, `KEY_ALIAS` | Android | Keystore credentials and release key alias. |
+| `GOOGLE_SERVICES_JSON_BASE64` | Android | Base64 of `google-services.json` for `jiaqifeng.kanji_dictionary`. |
+| `GOOGLE_SERVICE_INFO_PLIST_BASE64` | iOS | Base64 of `GoogleService-Info.plist` for `jiaqifeng.kanjiDictionary`. |
+| `APP_STORE_CONNECT_API_KEY_KEY` | iOS | Raw `.p8` App Store Connect API private key, including its PEM header/footer. |
+| `MATCH_PASSWORD` | iOS | Encryption password for the Fastlane match certificate repository. |
+| `SSH_PRIVATE_KEY` | iOS | SSH key with read access to that certificate repository. |
+
+| Repository variable | Value |
+| --- | --- |
+| `APP_STORE_CONNECT_API_KEY_ID` | App Store Connect API key ID. |
+| `APP_STORE_CONNECT_ISSUER_ID` | App Store Connect API issuer ID. |
+| `MATCH_GIT_URL` | Optional GitHub SSH URL for match; defaults to `git@github.com:Livinglist/certificates.git`, as in Hacki. |
+| `MANJI_OCR_ENDPOINT` | Optional HTTPS OCR endpoint, passed into both release builds. Configure it to enable OCR. |
+
+For Android releases, update the version/build number in `pubspec.yaml` first.
+The workflow checks the signing alias and Firebase package before building. It
+only uploads artifacts to the workflow run; download the AAB for a separate
+Google Play submission. For local signing, copy `android/key.properties.example`
+to `android/key.properties` and supply your own values. Keystores and generated
+signing configuration are ignored by Git.
+
+For iOS, ensure the certificate repository already contains an App Store profile
+and distribution certificate for Manji's bundle ID and team `QMWX3X2NF7`. The
+publisher uses read-only match and overrides the old local signing profile with
+the fetched profile. It does not create certificates or profiles. Run **Publish
+(iOS)** with the App Store version, leave the build number empty to increment
+the latest TestFlight build, and select whether to upload. Set
+`upload_to_testflight` to false to retain a signed IPA without uploading it.
+Artifacts are retained for 14 days. The workflow uses hosted macOS and its latest
+stable installed Xcode, rather than Hacki's custom runner label.
+
+The Flutter updater resolves the release tag at Flutter's actual `stable`
+branch, avoids automatic downgrades, and preserves the existing Dart SDK
+constraint. A manual version can also be supplied. Enable **Allow GitHub Actions
+to create and approve pull requests** in the repository's Actions settings so
+`GITHUB_TOKEN` can create upgrade PRs. Those PRs do not trigger PR workflows, so
+the updater runs its checks before opening the draft. Native builds and device
+tests still need review before merging an automatic upgrade.
+
+Adding these workflows does not configure secrets or run a publish job. Complete
+the service/account migration described above and validate signed native builds
+before distributing an upgraded app.

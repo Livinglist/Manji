@@ -1,34 +1,41 @@
-import 'package:flutter/material.dart';
-
-import '../../../bloc/settings_bloc.dart';
-import '../../../models/kanji.dart';
-import '../../kanji_detail_page/kanji_detail_page.dart';
+import 'package:kanji_dictionary/bloc/settings_bloc.dart';
+import 'package:kanji_dictionary/models/kanji.dart';
+import 'package:kanji_dictionary/ui/kanji_detail_page/kanji_detail_page.dart';
+import 'package:material_ui/material_ui.dart';
 
 class KanjiProgressListTile extends StatelessWidget {
-  final Kanji kanji;
-  final ValueChanged<String> onLongPressed;
-  final VoidCallback onTap;
+  const KanjiProgressListTile({
+    super.key,
+    required this.kanji,
+    this.onLongPressed,
+    this.onTap,
+  });
 
-  KanjiProgressListTile({this.kanji, this.onLongPressed, this.onTap})
-      : assert(kanji != null);
+  final Kanji kanji;
+  final ValueChanged<String>? onLongPressed;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
       onTap: () {
         if (onTap != null) {
-          onTap();
+          onTap?.call();
         } else {
-          Navigator.push(context,
-              MaterialPageRoute(builder: (_) => KanjiDetailPage(kanji: kanji)));
+          Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => KanjiDetailPage(kanji: kanji),
+            ),
+          );
         }
       },
       onLongPress: () {
         if (onLongPressed != null) {
-          onLongPressed(kanji.kanji);
+          onLongPressed?.call(kanji.kanji);
         }
       },
-      leading: Container(
+      leading: SizedBox(
         width: 28,
         height: 28,
         child: Center(
@@ -36,20 +43,22 @@ class KanjiProgressListTile extends StatelessWidget {
             tag: kanji.kanji,
             child: Material(
               color: Colors.transparent,
-              child: StreamBuilder(
+              child: StreamBuilder<FontSelection>(
                 key: ObjectKey(kanji.kanji),
                 stream: SettingsBloc.instance.fontSelection,
                 initialData: SettingsBloc.instance.tempFontSelection,
-                builder: (_, snapshot) {
+                builder: (_, AsyncSnapshot<FontSelection> snapshot) {
                   if (snapshot.hasData) {
-                    return Text(kanji.kanji,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 28,
-                          fontFamily: snapshot.data == FontSelection.handwriting
-                              ? Fonts.kazei
-                              : Fonts.ming,
-                        ));
+                    return Text(
+                      kanji.kanji,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontFamily: snapshot.data! == FontSelection.handwriting
+                            ? Fonts.kazei
+                            : Fonts.ming,
+                      ),
+                    );
                   }
                   return Container();
                 },
@@ -59,12 +68,11 @@ class KanjiProgressListTile extends StatelessWidget {
         ),
       ),
       title: Text(
-          'Studied ${kanji.timeStamps.length} ${kanji.timeStamps.length <= 1 ? 'time' : 'times'}',
-          style: const TextStyle(color: Colors.white)),
-      subtitle: Text(
-        kanji.meaning,
-        style: const TextStyle(color: Colors.grey),
+        'Studied ${kanji.timeStamps.length} '
+        '${kanji.timeStamps.length <= 1 ? 'time' : 'times'}',
+        style: const TextStyle(color: Colors.white),
       ),
+      subtitle: Text(kanji.meaning, style: const TextStyle(color: Colors.grey)),
     );
   }
 }

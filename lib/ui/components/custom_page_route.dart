@@ -1,41 +1,41 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-class ScaleRoute extends PageRouteBuilder {
-  final Widget widget;
-  ScaleRoute({this.widget})
-      : super(pageBuilder: (context, animation, secondaryAnimation) {
-          return widget;
-        }, transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return ScaleTransition(
-            scale: Tween<double>(
-              begin: 0.0,
-              end: 1.0,
-            ).animate(
-              CurvedAnimation(
-                parent: animation,
-                curve: const Interval(
-                  0.00,
-                  0.50,
-                  curve: Curves.linear,
-                ),
-              ),
-            ),
-            child: ScaleTransition(
-              scale: Tween<double>(
-                begin: 1.5,
-                end: 1.0,
-              ).animate(
-                CurvedAnimation(
-                  parent: animation,
-                  curve: const Interval(
-                    0.50,
-                    1.00,
-                    curve: Curves.linear,
+class ScaleRoute extends PageRouteBuilder<void> {
+  ScaleRoute({required this.widget})
+    : super(
+        pageBuilder:
+            (
+              BuildContext context,
+              Animation<double> animation,
+              Animation<double> secondaryAnimation,
+            ) {
+              return widget;
+            },
+        transitionsBuilder:
+            (
+              BuildContext context,
+              Animation<double> animation,
+              Animation<double> secondaryAnimation,
+              Widget child,
+            ) {
+              return ScaleTransition(
+                scale: Tween<double>(begin: 0, end: 1).animate(
+                  CurvedAnimation(
+                    parent: animation,
+                    curve: const Interval(0, 0.50),
                   ),
                 ),
-              ),
-              child: child,
-            ),
-          );
-        });
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 1.5, end: 1).animate(
+                    CurvedAnimation(
+                      parent: animation,
+                      curve: const Interval(0.50, 1),
+                    ),
+                  ),
+                  child: child,
+                ),
+              );
+            },
+      );
+  final Widget widget;
 }

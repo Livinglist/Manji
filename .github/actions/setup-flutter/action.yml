@@ -1,0 +1,22 @@
+name: Set up Manji Flutter
+description: Install the Flutter SDK pinned in .fvmrc and pubspec.yaml.
+outputs:
+  flutter-version:
+    description: The validated Flutter SDK version.
+    value: ${{ steps.sdk.outputs.flutter-version }}
+runs:
+  using: composite
+  steps:
+    - name: Read and validate the Flutter pin
+      id: sdk
+      shell: bash
+      run: |
+        set -euo pipefail
+        flutter_version="$(python3 scripts/ci/flutter_sdk_update.py current)"
+        echo "flutter-version=${flutter_version}" >> "$GITHUB_OUTPUT"
+    - name: Install Flutter
+      uses: subosito/flutter-action@v2
+      with:
+        channel: stable
+        flutter-version: ${{ steps.sdk.outputs.flutter-version }}
+        cache: true

@@ -1,34 +1,37 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_device_type/flutter_device_type.dart';
+import 'package:kanji_dictionary/resource/constants.dart';
+import 'package:kanji_dictionary/utils/device.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:vibration/vibration.dart';
-
-import '../../resource/constants.dart';
 
 typedef KanjiCallback = void Function(String);
 
 class HomePageBackground extends StatefulWidget {
-  final KanjiCallback callback;
-  final AnimationController animationController;
+  const HomePageBackground({
+    super.key,
+    this.callback,
+    this.animationController,
+  });
 
-  HomePageBackground({Key key, this.callback, this.animationController})
-      : super(key: key);
+  final KanjiCallback? callback;
+  final AnimationController? animationController;
 
   @override
   HomePageBackgroundState createState() => HomePageBackgroundState();
 }
 
 class HomePageBackgroundState extends State<HomePageBackground> {
-  final totalKanji = Device.get().isTablet ? 500 : 190;
-  final total = Device.get().isTablet ? 500 : 190;
+  final int totalKanji = Device.get().isTablet ? 500 : 190;
+  final int total = Device.get().isTablet ? 500 : 190;
   int perRow = Device.get().isTablet ? 20 : 10;
-  double width, height;
-  List<GlobalKey> keys;
-  List<String> kanji = ['', '', ''];
-  GlobalKey targetKey;
-  List<dynamic> kanjiJsons;
+  double width = 0;
+  double height = 0;
+  late List<GlobalKey<State<StatefulWidget>>> keys;
+  List<String> kanji = <String>['', '', ''];
+  GlobalKey<State<StatefulWidget>>? targetKey;
+  late List<Map<String, Object?>> kanjiJsons;
   bool initialized = false;
   bool visible = false;
   bool shouldVibrate = false;
@@ -36,9 +39,12 @@ class HomePageBackgroundState extends State<HomePageBackground> {
   @override
   void initState() {
     super.initState();
-    keys = List.generate(totalKanji, (_) => GlobalKey());
+    keys = List<GlobalKey<State<StatefulWidget>>>.generate(
+      totalKanji,
+      (int _) => GlobalKey<State<StatefulWidget>>(),
+    );
 
-    Vibration.hasCustomVibrationsSupport().then((hasCoreHaptics) {
+    Vibration.hasCustomVibrationsSupport().then((bool hasCoreHaptics) {
       setState(() {
         shouldVibrate = hasCoreHaptics;
       });
@@ -46,30 +52,45 @@ class HomePageBackgroundState extends State<HomePageBackground> {
   }
 
   void setTarget(Offset ptrPos) {
-    for (var i = 0; i < keys.length; i++) {
-      final cxt = keys[i].currentContext;
+    for (int i = 0; i < keys.length; i++) {
+      final BuildContext? cxt = keys[i].currentContext;
       if (cxt != null) {
-        final RenderBox rBox = cxt.findRenderObject();
-        final pos = rBox.localToGlobal(Offset.zero);
+        final RenderBox rBox = cxt.findRenderObject()! as RenderBox;
+        final Offset pos = rBox.localToGlobal(Offset.zero);
 
         if (ptrPos.dy >= pos.dy &&
-            ptrPos.dy <= pos.dy + cxt.size.height &&
+            ptrPos.dy <= pos.dy + cxt.size!.height &&
             ptrPos.dx >= pos.dx &&
             ptrPos.dx <= pos.dx + (width / perRow)) {
           setState(() {
             if (targetKey != keys[i] && shouldVibrate) {
               Vibration.cancel().then((_) {
-                Vibration.vibrate(pattern: [0, 5], intensities: [255]);
+                Vibration.vibrate(
+                  pattern: <int>[0, 5],
+                  intensities: <int>[255],
+                );
               });
             }
 
             targetKey = keys[i];
-            kanji = [
-              kanjiJsons[i]["character"],
-              '${kanjiJsons[i]["onyomi"]["katakana"]} ${kanjiJsons[i]["kunyomi"]["hiragana"].toString().replaceAll("n/a", "")}',
-              kanjiJsons[i]["meaning"]["english"].toString()
+            final Map<String, Object?> entry = kanjiJsons[i];
+            final Map<String, Object?> onyomi =
+                entry['onyomi']! as Map<String, Object?>;
+            final Map<String, Object?> kunyomi =
+                entry['kunyomi']! as Map<String, Object?>;
+            final Map<String, Object?> meaning =
+                entry['meaning']! as Map<String, Object?>;
+            final String character = entry['character']! as String;
+            final String hiragana = kunyomi['hiragana'].toString().replaceAll(
+              'n/a',
+              '',
+            );
+            kanji = <String>[
+              character,
+              '${onyomi['katakana']} $hiragana',
+              meaning['english'].toString(),
             ];
-            widget.callback(kanjiJsons[i]["character"]);
+            widget.callback?.call(character);
             visible = true;
           });
           break;
@@ -78,16 +99,21 @@ class HomePageBackgroundState extends State<HomePageBackground> {
     }
   }
 
-  Future fetch() async {
+  Future<void> fetch() async {
     if (!initialized) {
-      final res = await rootBundle
+      final String res = await rootBundle
           .loadString('data/data')
           .whenComplete(() => initialized = true);
-      kanjiJsons = (json.decode(res) as List)
-          .map((map) => map["kanji"])
-          .toList()
+      kanjiJsons =
+          (json.decode(res) as List<Object?>)
+              .map(
+                (Object? value) =>
+                    (value! as Map<String, Object?>)['kanji']!
+                        as Map<String, Object?>,
+              )
+              .toList()
             ..shuffle();
-      kanjiJsons = kanjiJsons.take(totalKanji);
+      kanjiJsons = kanjiJsons.take(totalKanji).toList();
     }
   }
 
@@ -104,12 +130,12 @@ class HomePageBackgroundState extends State<HomePageBackground> {
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                stops: const [0.1, 0.5, 0.7, 1.0],
-                colors: [
+                stops: const <double>[0.1, 0.5, 0.7, 1],
+                colors: <Color>[
                   Theme.of(context).primaryColor,
-                  Colors.grey[600],
-                  Colors.grey[500],
-                  Colors.grey[400],
+                  Colors.grey[600]!,
+                  Colors.grey[500]!,
+                  Colors.grey[400]!,
                 ],
               ),
             ),
@@ -117,53 +143,59 @@ class HomePageBackgroundState extends State<HomePageBackground> {
         //backgroundColor: Theme.of(context).primaryColor,
         backgroundColor: Colors.transparent,
         body: GestureDetector(
-            onPanDown: (dtl) => setTarget(dtl.globalPosition),
-            onPanStart: (dtl) => setTarget(dtl.globalPosition),
-            onPanUpdate: (dtl) => setTarget(dtl.globalPosition),
-            onPanEnd: (_) => setState(() {
-                  targetKey = null;
-                  visible = false;
-                }),
-            onPanCancel: () => setState(() {
-                  targetKey = null;
-                  visible = true;
-                }),
-            child: FutureBuilder(
-                future: fetch(),
-                builder: (_, snap) {
-                  if (initialized) {
-                    return Container(
-                      height: double.infinity,
-                      child: GridView(
-                          physics: const NeverScrollableScrollPhysics(),
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: perRow),
-                          children: buildChildren()),
-                    );
-                  } else {
-                    return Container();
-                  }
-                  //return Center(child: CircularProgressIndicator());
-                })),
+          onPanDown: (DragDownDetails dtl) => setTarget(dtl.globalPosition),
+          onPanStart: (DragStartDetails dtl) => setTarget(dtl.globalPosition),
+          onPanUpdate: (DragUpdateDetails dtl) => setTarget(dtl.globalPosition),
+          onPanEnd: (_) => setState(() {
+            targetKey = null;
+            visible = false;
+          }),
+          onPanCancel: () => setState(() {
+            targetKey = null;
+            visible = true;
+          }),
+          child: FutureBuilder<void>(
+            future: fetch(),
+            builder: (_, AsyncSnapshot<void> snap) {
+              if (initialized) {
+                return SizedBox(
+                  height: double.infinity,
+                  child: GridView(
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: perRow,
+                    ),
+                    children: buildChildren(),
+                  ),
+                );
+              } else {
+                return Container();
+              }
+              //return Center(child: CircularProgressIndicator());
+            },
+          ),
+        ),
       ),
     );
   }
 
   List<Widget> buildChildren() {
-    return List.generate(total, (i) {
+    return List<Widget>.generate(total, (int i) {
       return AnimatedOpacity(
-          opacity: keys[i] == targetKey ? 1 : 0.2,
-          duration: const Duration(milliseconds: 300),
-          key: keys[i],
-          //decoration: BoxDecoration(color: targetKey == keys[i] ? Colors.white : Theme.of(context).primaryColor),
-          child: Center(
-            child: Text(kanjiJsons[i]["character"],
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 26,
-                    fontFamily: Fonts.kazei)),
-          ));
+        opacity: keys[i] == targetKey ? 1 : 0.2,
+        duration: const Duration(milliseconds: 300),
+        key: keys[i],
+        child: Center(
+          child: Text(
+            kanjiJsons[i]['character']! as String,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 26,
+              fontFamily: Fonts.kazei,
+            ),
+          ),
+        ),
+      );
     });
   }
 }

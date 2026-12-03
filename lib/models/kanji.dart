@@ -1,14 +1,90 @@
 import 'dart:convert';
 
-import '../resource/constants.dart';
-import 'word.dart';
+import 'package:kanji_dictionary/models/word.dart';
+import 'package:kanji_dictionary/resource/constants.dart';
 
 enum JLPTLevel { n1, n2, n3, n4, n5 }
+
 enum Grade { g1, g2, g3, g4, g5, g6, g7, g8 }
+
 enum Yomikata { kunyomi, onyomi }
 
 class Kanji {
-  int id;
+  Kanji({
+    required this.kanji,
+    required this.onyomi,
+    required this.kunyomi,
+    required this.meaning,
+    required this.grade,
+    required this.jlpt,
+    required this.strokes,
+    required this.frequency,
+    required this.parts,
+    required this.onyomiWords,
+    required this.kunyomiWords,
+    this.id,
+    this.isFaved = false,
+    this.radicals = '',
+    this.radicalsMeaning = '',
+  }) : assert(grade >= 0 && grade <= 7, 'Grade must be between 0 and 7.'),
+       assert(jlpt >= 0 && jlpt <= 5, 'JLPT must be between 0 and 5.'),
+       assert(strokes != 0, 'A kanji must have at least one stroke.'),
+       assert(frequency >= 0, 'Frequency must not be negative.');
+
+  Kanji.fromMap(Map<String, dynamic> map)
+    : kanji = map[Keys.kanjiKey] as String,
+      meaning = map[Keys.meaningKey] as String,
+      strokes = map[Keys.strokesKey] as int,
+      grade = map[Keys.gradeKey] as int,
+      jlpt = map[Keys.jlptKey] as int,
+      frequency = map[Keys.frequencyKey] as int,
+      radicals = map[Keys.radicalKey] as String? ?? '',
+      radicalsMeaning = map[Keys.radicalsMeaningKey] as String? ?? '',
+      parts = (map[Keys.partsKey] as List<dynamic>? ?? <dynamic>[])
+          .cast<String>(),
+      kunyomi = (map[Keys.kunyomiKey] as List<dynamic>? ?? <dynamic>[])
+          .cast<String>(),
+      onyomi = (map[Keys.onyomiKey] as List<dynamic>? ?? <dynamic>[])
+          .cast<String>(),
+      kunyomiWords =
+          (map[Keys.kunyomiWordsKey] as List<dynamic>? ?? <dynamic>[])
+              .cast<String>()
+              .map(Word.fromString)
+              .toList(),
+      onyomiWords = (map[Keys.onyomiWordsKey] as List<dynamic>? ?? <dynamic>[])
+          .cast<String>()
+          .map(Word.fromString)
+          .toList();
+
+  Kanji.fromDBMap(Map<String, dynamic> map)
+    : id = map[Keys.idKey] as int?,
+      kanji = map[Keys.kanjiKey] as String,
+      meaning = map[Keys.meaningKey] as String,
+      radicals = map[Keys.radicalKey] as String? ?? '',
+      radicalsMeaning = map[Keys.radicalsMeaningKey] as String? ?? '',
+      strokes = map[Keys.strokesKey] as int,
+      grade = map[Keys.gradeKey] as int,
+      jlpt = map[Keys.jlptKey] as int,
+      frequency = map[Keys.frequencyKey] as int,
+      parts = (jsonDecode(map[Keys.partsKey] as String) as List<dynamic>)
+          .cast<String>(),
+      kunyomi = (jsonDecode(map[Keys.kunyomiKey] as String) as List<dynamic>)
+          .cast<String>(),
+      onyomi = (jsonDecode(map[Keys.onyomiKey] as String) as List<dynamic>)
+          .cast<String>(),
+      kunyomiWords =
+          (jsonDecode(map[Keys.kunyomiWordsKey] as String) as List<dynamic>)
+              .map((dynamic word) => Word.fromMap(word as Map<String, dynamic>))
+              .toList(),
+      onyomiWords =
+          (jsonDecode(map[Keys.onyomiWordsKey] as String) as List<dynamic>)
+              .map((dynamic word) => Word.fromMap(word as Map<String, dynamic>))
+              .toList(),
+      timeStamps = (jsonDecode(
+        map[Keys.studiedTimeStampsKey] as String? ?? '[]',
+      ) as List<dynamic>).cast<int>();
+
+  int? id;
   String kanji;
   List<String> onyomi;
   List<String> kunyomi;
@@ -16,25 +92,8 @@ class Kanji {
   String radicals;
   String radicalsMeaning;
   int strokes;
-  bool isFaved;
-  List<int> timeStamps = [];
-
-  JLPTLevel get jlptLevel {
-    switch (jlpt) {
-      case 1:
-        return JLPTLevel.n1;
-      case 2:
-        return JLPTLevel.n2;
-      case 3:
-        return JLPTLevel.n3;
-      case 4:
-        return JLPTLevel.n4;
-      case 5:
-        return JLPTLevel.n5;
-    }
-    return null;
-  }
-
+  bool isFaved = false;
+  List<int> timeStamps = <int>[];
   int grade;
   int jlpt;
   int frequency;
@@ -42,108 +101,56 @@ class Kanji {
   List<Word> onyomiWords;
   List<Word> kunyomiWords;
 
-  Kanji(
-      {this.id,
-      this.kanji,
-      this.onyomi,
-      this.kunyomi,
-      this.meaning,
-      this.grade,
-      this.jlpt,
-      this.strokes,
-      this.frequency,
-      this.parts,
-      this.onyomiWords,
-      this.kunyomiWords,
-      this.isFaved = false})
-      : assert((grade >= 0 && grade <= 7)),
-        assert(jlpt >= 0 && jlpt <= 5),
-        assert(strokes != 0),
-        assert(frequency >= 0);
+  JLPTLevel? get jlptLevel => switch (jlpt) {
+    1 => JLPTLevel.n1,
+    2 => JLPTLevel.n2,
+    3 => JLPTLevel.n3,
+    4 => JLPTLevel.n4,
+    5 => JLPTLevel.n5,
+    _ => null,
+  };
 
-  Map toMap() => {
-        Keys.gradeKey: grade,
-        Keys.jlptKey: jlpt,
-        Keys.kanjiKey: kanji,
-        Keys.frequencyKey: frequency,
-        Keys.onyomiKey: onyomi,
-        Keys.kunyomiKey: kunyomi,
-        Keys.strokesKey: strokes,
-        Keys.partsKey: parts,
-        Keys.meaningKey: meaning,
-        Keys.kunyomiWordsKey: kunyomiWords,
-        Keys.onyomiWordsKey: onyomiWords
-      };
+  Map<String, dynamic> toMap() => <String, dynamic>{
+    Keys.gradeKey: grade,
+    Keys.jlptKey: jlpt,
+    Keys.kanjiKey: kanji,
+    Keys.frequencyKey: frequency,
+    Keys.onyomiKey: onyomi,
+    Keys.kunyomiKey: kunyomi,
+    Keys.strokesKey: strokes,
+    Keys.partsKey: parts,
+    Keys.meaningKey: meaning,
+    Keys.kunyomiWordsKey: kunyomiWords,
+    Keys.onyomiWordsKey: onyomiWords,
+  };
 
-  Kanji.fromMap(Map map) {
-    kanji = map[Keys.kanjiKey];
-    meaning = map[Keys.meaningKey];
-    strokes = map[Keys.strokesKey];
-    grade = map[Keys.gradeKey];
-    jlpt = map[Keys.jlptKey];
-    frequency = map[Keys.frequencyKey];
-    parts = ((map[Keys.partsKey] as List) ?? []).cast<String>();
-    kunyomi = (map[Keys.kunyomiKey] as List ?? []).cast<String>();
-    kunyomiWords = (map[Keys.kunyomiWordsKey] as List ?? [])
-        .cast<String>()
-        .map((str) => Word.fromString(str))
-        .toList();
-    onyomi = (map[Keys.onyomiKey] as List ?? []).cast<String>();
-    onyomiWords = (map[Keys.onyomiWordsKey] as List ?? [])
-        .cast<String>()
-        .map((str) => Word.fromString(str))
-        .toList();
-  }
+  Map<String, dynamic> toDBMap() => <String, dynamic>{
+    Keys.idKey: id,
+    Keys.gradeKey: grade,
+    Keys.jlptKey: jlpt,
+    Keys.kanjiKey: kanji,
+    Keys.frequencyKey: frequency,
+    Keys.onyomiKey: jsonEncode(onyomi),
+    Keys.kunyomiKey: jsonEncode(kunyomi),
+    Keys.strokesKey: strokes,
+    Keys.partsKey: jsonEncode(parts),
+    Keys.meaningKey: meaning,
+    Keys.radicalKey: radicals,
+    Keys.radicalsMeaningKey: radicalsMeaning,
+    Keys.kunyomiWordsKey: jsonEncode(
+      kunyomiWords.map((Word word) => word.toMap()).toList(),
+    ),
+    Keys.onyomiWordsKey: jsonEncode(
+      onyomiWords.map((Word word) => word.toMap()).toList(),
+    ),
+    Keys.studiedTimeStampsKey: jsonEncode(timeStamps),
+  };
 
-  Map<String, dynamic> toDBMap() => {
-        Keys.idKey: Keys.idKey,
-        Keys.gradeKey: grade,
-        Keys.jlptKey: jlpt,
-        Keys.kanjiKey: kanji,
-        Keys.frequencyKey: frequency,
-        Keys.onyomiKey: jsonEncode(onyomi),
-        Keys.kunyomiKey: jsonEncode(kunyomi),
-        Keys.strokesKey: strokes,
-        Keys.partsKey: jsonEncode(parts),
-        Keys.meaningKey: meaning,
-        Keys.radicalKey: radicals,
-        Keys.radicalsMeaningKey: radicalsMeaning,
-        Keys.kunyomiWordsKey:
-            jsonEncode(kunyomiWords.map((word) => word.toMap()).toList()),
-        Keys.onyomiWordsKey:
-            jsonEncode(onyomiWords.map((word) => word.toMap()).toList()),
-        Keys.studiedTimeStampsKey: jsonEncode(timeStamps)
-      };
-
-  Kanji.fromDBMap(Map map) {
-    id = map[Keys.idKey];
-    kanji = map[Keys.kanjiKey];
-    meaning = map[Keys.meaningKey];
-    radicals = map[Keys.radicalKey];
-    radicalsMeaning = map[Keys.radicalsMeaningKey];
-    strokes = map[Keys.strokesKey];
-    grade = map[Keys.gradeKey];
-    jlpt = map[Keys.jlptKey];
-    frequency = map[Keys.frequencyKey];
-    parts = (jsonDecode(map[Keys.partsKey]) as List).cast<String>();
-    kunyomi = (jsonDecode(map[Keys.kunyomiKey]) as List).cast<String>();
-    kunyomiWords = (jsonDecode(map[Keys.kunyomiWordsKey]) as List)
-        .map((str) => Word.fromMap(str))
-        .toList();
-    onyomi = (jsonDecode(map[Keys.onyomiKey]) as List).cast<String>();
-    onyomiWords = (jsonDecode(map[Keys.onyomiWordsKey]) as List)
-        .map((str) => Word.fromMap(str))
-        .toList();
-    timeStamps = (jsonDecode(map[Keys.studiedTimeStampsKey] ?? '[]') as List)
-        .cast<int>();
-  }
-
-  String toString() {
-    return 'Instance of Kanji: $kanji, meaning: $meaning';
-  }
+  @override
+  String toString() => 'Instance of Kanji: $kanji, meaning: $meaning';
 }
 
-const Map<String, String> radicalsToMeaning = {
+const Map<String, String> radicalsToMeaning = <String, String>{
   '一': 'one',
   '丨': 'line',
   '丶': 'dot',
@@ -346,10 +353,10 @@ const Map<String, String> radicalsToMeaning = {
   '麥': 'wheat',
   '豸': 'cat, badger',
   '身': 'body',
-  '鼻': 'nose'
+  '鼻': 'nose',
 };
 
-const Map<String, int> radicalsToStrokes = {
+const Map<String, int> radicalsToStrokes = <String, int>{
   '一': 1,
   '丨': 1,
   '丶': 1,
@@ -552,12 +559,12 @@ const Map<String, int> radicalsToStrokes = {
   '麥': 11,
   '豸': 7,
   '身': 7,
-  '鼻': 14
+  '鼻': 14,
 };
 
-const Map<int, List<String>> strokesToRadicals = {
-  1: ['一', '丨', '丶', '丿', '乛(乙,⺄,乚)', '亅'],
-  4: [
+const Map<int, List<String>> strokesToRadicals = <int, List<String>>{
+  1: <String>['一', '丨', '丶', '丿', '乛(乙,⺄,乚)', '亅'],
+  4: <String>[
     '爪(爫)',
     '爿',
     '木',
@@ -593,9 +600,9 @@ const Map<int, List<String>> strokesToRadicals = {
     '老(耂)',
     '辵(辶,⻌,⻍)',
     '牙',
-    '片'
+    '片',
   ],
-  2: [
+  2: <String>[
     '二',
     '亠',
     '人(亻)',
@@ -616,9 +623,9 @@ const Map<int, List<String>> strokesToRadicals = {
     '厂',
     '又',
     '廴',
-    '卜'
+    '卜',
   ],
-  5: [
+  5: <String>[
     '目',
     '玄',
     '玉(王)',
@@ -641,9 +648,9 @@ const Map<int, List<String>> strokesToRadicals = {
     '衣(衤)',
     '皮',
     '禸',
-    '瓦'
+    '瓦',
   ],
-  3: [
+  3: <String>[
     '几',
     '夂',
     '凵',
@@ -681,10 +688,10 @@ const Map<int, List<String>> strokesToRadicals = {
     '艸(艹)',
     '足(⻊)',
     '邑(阝)',
-    '阜(阝)'
+    '阜(阝)',
   ],
-  14: ['齊', '鼻'],
-  6: [
+  14: <String>['齊', '鼻'],
+  6: <String>[
     '肉(⺼)',
     '羊(⺶)',
     '竹(⺮)',
@@ -709,9 +716,9 @@ const Map<int, List<String>> strokesToRadicals = {
     '行',
     '西(襾,覀)',
     '瓜',
-    '缶'
+    '缶',
   ],
-  7: [
+  7: <String>[
     '舛',
     '見',
     '角',
@@ -729,14 +736,14 @@ const Map<int, List<String>> strokesToRadicals = {
     '釆',
     '里',
     '豸',
-    '身'
+    '身',
   ],
-  8: ['金(釒)', '長(镸)', '門', '隶', '隹', '雨', '青(靑)', '非'],
-  9: ['面(靣)', '革', '音', '頁', '風', '飛', '食(飠)', '首', '香', '韋'],
-  10: ['馬', '骨', '高(髙)', '髟', '鬼'],
-  11: ['魚', '鳥', '鹿', '麻', '麥'],
-  12: ['黃', '黍', '黑'],
-  13: ['鼓'],
-  16: ['龍'],
-  15: ['齒']
+  8: <String>['金(釒)', '長(镸)', '門', '隶', '隹', '雨', '青(靑)', '非'],
+  9: <String>['面(靣)', '革', '音', '頁', '風', '飛', '食(飠)', '首', '香', '韋'],
+  10: <String>['馬', '骨', '高(髙)', '髟', '鬼'],
+  11: <String>['魚', '鳥', '鹿', '麻', '麥'],
+  12: <String>['黃', '黍', '黑'],
+  13: <String>['鼓'],
+  16: <String>['龍'],
+  15: <String>['齒'],
 };

@@ -3,40 +3,43 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:flutter_siri_suggestions/flutter_siri_suggestions.dart';
+import 'package:kanji_dictionary/resource/firebase_auth_provider.dart';
+import 'package:kanji_dictionary/resource/repository.dart';
+import 'package:kanji_dictionary/resource/siri_suggestions.dart';
 import 'package:rxdart/rxdart.dart';
 
-import '../models/kanji.dart';
-import '../models/sentence.dart';
-import '../models/word.dart';
-import '../resource/firebase_auth_provider.dart';
-import '../resource/repository.dart';
-
-export '../models/kanji.dart';
-export '../models/sentence.dart';
-export '../models/word.dart';
+export 'package:kanji_dictionary/models/kanji.dart';
+export 'package:kanji_dictionary/models/sentence.dart';
+export 'package:kanji_dictionary/models/word.dart';
 
 class KanjiBloc {
-  static final instance = KanjiBloc._();
-
   KanjiBloc._();
 
-  final _sentencesFetcher = BehaviorSubject<List<Sentence>>();
-  final _wordsFetcher = BehaviorSubject<List<Word>>();
-  final _kanjisFetcher = BehaviorSubject<List<Kanji>>();
-  final _allKanjisFetcher = BehaviorSubject<List<Kanji>>();
-  final _singleKanjiFetcher = BehaviorSubject<Kanji>();
-  final _randomKanjiFetcher = BehaviorSubject<Kanji>();
-  final _allFavKanjisFetcher = BehaviorSubject<List<Kanji>>();
-  final _allStarKanjisFetcher = BehaviorSubject<List<Kanji>>();
-  final _allKanjisByKanaFetcher = BehaviorSubject<List<Kanji>>();
-  final _kanjiByKanaFetcher = BehaviorSubject<Kanji>();
+  static final KanjiBloc instance = KanjiBloc._();
+
+  final BehaviorSubject<List<Sentence>> _sentencesFetcher =
+      BehaviorSubject<List<Sentence>>();
+  final BehaviorSubject<List<Word>> _wordsFetcher =
+      BehaviorSubject<List<Word>>();
+  final BehaviorSubject<List<Kanji>> _kanjisFetcher =
+      BehaviorSubject<List<Kanji>>();
+  final BehaviorSubject<List<Kanji>> _allKanjisFetcher =
+      BehaviorSubject<List<Kanji>>();
+  final BehaviorSubject<Kanji> _singleKanjiFetcher = BehaviorSubject<Kanji>();
+  final BehaviorSubject<Kanji> _randomKanjiFetcher = BehaviorSubject<Kanji>();
+  final BehaviorSubject<List<Kanji>> _allFavKanjisFetcher =
+      BehaviorSubject<List<Kanji>>();
+  final BehaviorSubject<List<Kanji>> _allStarKanjisFetcher =
+      BehaviorSubject<List<Kanji>>();
+  final BehaviorSubject<List<Kanji>> _allKanjisByKanaFetcher =
+      BehaviorSubject<List<Kanji>>();
+  final BehaviorSubject<Kanji> _kanjiByKanaFetcher = BehaviorSubject<Kanji>();
   final Queue<BehaviorSubject<Kanji>> _singleKanjiFetchers =
       Queue<BehaviorSubject<Kanji>>();
 
-  final _sentences = <Sentence>[];
+  final List<Sentence> _sentences = <Sentence>[];
   List<String> _unloadedSentencesStr = <String>[];
-  final _words = <Word>[];
+  final List<Word> _words = <Word>[];
   List<Kanji> _kanjis = <Kanji>[];
   Map<String, Kanji> _allKanjisMap = <String, Kanji>{};
   Map<String, Kanji> _allFavKanjisMap = <String, Kanji>{};
@@ -65,12 +68,13 @@ class KanjiBloc {
   Map<String, Kanji> get allKanjisMap => _allKanjisMap;
 
   void getRandomKanji() {
-    final ran = Random(DateTime.now().millisecond);
-    if (!_randomKanjiFetcher.isClosed) {
+    final Random ran = Random(DateTime.now().millisecond);
+    if (!_randomKanjiFetcher.isClosed && _allKanjisMap.isNotEmpty) {
       Kanji kanji;
       do {
-        kanji =
-            _allKanjisMap.values.elementAt(ran.nextInt(_allKanjisMap.length));
+        kanji = _allKanjisMap.values.elementAt(
+          ran.nextInt(_allKanjisMap.length),
+        );
       } while (kanji.jlptLevel == null);
       _randomKanjiFetcher.sink.add(kanji);
     }
@@ -78,17 +82,17 @@ class KanjiBloc {
 
   void fetchSentencesByKanji(String kanjiStr) {
     _sentences.clear();
-    repo.fetchSentencesByKanji(kanjiStr).listen((sentence) {
-      if (!_sentencesFetcher.isClosed) {
+    repo.fetchSentencesByKanji(kanjiStr).listen((Sentence? sentence) {
+      if (sentence != null && !_sentencesFetcher.isClosed) {
         _sentences.add(sentence);
         _sentencesFetcher.sink.add(_sentences);
       }
     });
   }
 
-  void fetchWordsByKanji(String kanji) async {
+  void fetchWordsByKanji(String kanji) {
     _words.clear();
-    repo.fetchWordsByKanji(kanji).listen((word) {
+    repo.fetchWordsByKanji(kanji).listen((Word word) {
       if (!_wordsFetcher.isClosed) {
         _words.add(word);
         _wordsFetcher.sink.add(_words);
@@ -98,11 +102,11 @@ class KanjiBloc {
 
   void fetchKanjisByJLPTLevel(JLPTLevel jlptLevel) {
     Future<List<Kanji>>(() {
-      final targetKanjis = _allKanjisMap.values
-          .where((kanji) => kanji.jlptLevel == jlptLevel)
+      final List<Kanji> targetKanjis = _allKanjisMap.values
+          .where((Kanji kanji) => kanji.jlptLevel == jlptLevel)
           .toList();
       return targetKanjis;
-    }).then((kanjis) {
+    }).then((List<Kanji> kanjis) {
       _kanjis = kanjis;
       if (!_kanjisFetcher.isClosed) {
         _kanjisFetcher.add(_kanjis);
@@ -112,53 +116,72 @@ class KanjiBloc {
 
   void fetchKanjisByKanjiStrs(List<String> kanjiStrs) {
     if (!_kanjisFetcher.isClosed) {
-      _kanjisFetcher.add(kanjiStrs
-          .map((str) => str.length == 1 ? _allKanjisMap[str] : null)
-          .toList()
-            ..removeWhere((e) => e == null));
+      _kanjisFetcher.add(
+        kanjiStrs
+            .where((String str) => str.length == 1)
+            .map((String str) => _allKanjisMap[str])
+            .whereType<Kanji>()
+            .toList(),
+      );
     }
   }
 
-  void getAllKanjis() async {
-    repo.getAllKanjisFromDB().then((kanjis) {
+  void getAllKanjis() {
+    repo.getAllKanjisFromDB().then((List<Kanji> kanjis) {
       if (kanjis.isNotEmpty) {
-        _allKanjisMap = Map.fromEntries(
-            kanjis.map((kanji) => MapEntry(kanji.kanji, kanji)));
+        _allKanjisMap = Map<String, Kanji>.fromEntries(
+          kanjis.map(
+            (Kanji kanji) => MapEntry<String, Kanji>(kanji.kanji, kanji),
+          ),
+        );
         _allKanjisFetcher.sink.add(_allKanjisMap.values.toList());
         getRandomKanji();
 
-        final allFavKanjiStrs = repo.getAllFavKanjiStrs();
-        _allFavKanjisMap = Map.fromEntries(
-            allFavKanjiStrs.map((str) => MapEntry(str, _allKanjisMap[str])));
+        final List<String> allFavKanjiStrs = repo.getAllFavKanjiStrs();
+        _allFavKanjisMap = Map<String, Kanji>.fromEntries(
+          allFavKanjiStrs
+              .where((String str) => _allKanjisMap.containsKey(str))
+              .map(
+                (String str) =>
+                    MapEntry<String, Kanji>(str, _allKanjisMap[str]!),
+              ),
+        );
         _allFavKanjisFetcher.sink.add(_allFavKanjisMap.values.toList());
 
-        final allStarKanjiStrs = repo.getAllStarKanjiStrs();
-        _allStarKanjisMap = Map.fromEntries(
-            allStarKanjiStrs.map((str) => MapEntry(str, _allKanjisMap[str])));
+        final List<String> allStarKanjiStrs = repo.getAllStarKanjiStrs();
+        _allStarKanjisMap = Map<String, Kanji>.fromEntries(
+          allStarKanjiStrs
+              .where((String str) => _allKanjisMap.containsKey(str))
+              .map(
+                (String str) =>
+                    MapEntry<String, Kanji>(str, _allKanjisMap[str]!),
+              ),
+        );
         _allStarKanjisFetcher.sink.add(_allStarKanjisMap.values.toList());
       }
     });
   }
 
-  Future addSuggestion(Kanji kanji) async {
-    print("adding the $kanji");
-    return FlutterSiriSuggestions.instance.buildActivity(FlutterSiriActivity(
-        kanji.kanji, kanji.kanji,
-        isEligibleForSearch: true,
-        isEligibleForPrediction: true,
+  Future<void> addSuggestion(Kanji kanji) async {
+    return FlutterSiriSuggestions.instance.buildActivity(
+      FlutterSiriActivity(
+        kanji.kanji,
+        kanji.kanji,
         contentDescription: kanji.meaning,
-        suggestedInvocationPhrase: "open my app"));
+        suggestedInvocationPhrase: 'open my app',
+      ),
+    );
   }
 
   Stream<Kanji> findKanjiByKana(String kana, Yomikata yomikata) async* {
     if (yomikata == Yomikata.kunyomi) {
-      for (var kanji in _allKanjisFetcher.stream.value) {
+      for (final Kanji kanji in _allKanjisFetcher.stream.value) {
         if (kanji.kunyomi.contains(kana)) {
           yield kanji;
         }
       }
     } else {
-      for (var kanji in _allKanjisFetcher.stream.value) {
+      for (final Kanji kanji in _allKanjisFetcher.stream.value) {
         if (kanji.onyomi.contains(kana)) {
           yield kanji;
         }
@@ -166,13 +189,14 @@ class KanjiBloc {
     }
   }
 
-  void getSentencesByKanji(String kanjiStr) async {
-    final jsonStr = await repo.getSentencesJsonStringByKanji(kanjiStr);
+  Future<void> getSentencesByKanji(String kanjiStr) async {
+    final String? jsonStr = await repo.getSentencesJsonStringByKanji(kanjiStr);
     if (jsonStr != null) {
-      final list = (jsonDecode(jsonStr) as List).cast<String>();
-      //var sentences = list.sublist(0 + 10 * currentPortion, 10 + 10 * currentPortion).map((str) => Sentence.fromJsonString(str)).toList();
-      final sentences = await jsonToSentences(
-          list.sublist(0, list.length < 5 ? list.length : 5));
+      final List<String> list = (jsonDecode(jsonStr) as List<dynamic>)
+          .cast<String>();
+      final List<Sentence> sentences = await jsonToSentences(
+        list.sublist(0, list.length < 5 ? list.length : 5),
+      );
 
       list.removeRange(0, list.length < 5 ? list.length : 5);
 
@@ -180,36 +204,42 @@ class KanjiBloc {
 
       _sentences.addAll(sentences);
 
-      if (sentences != null && !_sentencesFetcher.isClosed) {
+      if (!_sentencesFetcher.isClosed) {
         _sentencesFetcher.sink.add(_sentences);
       }
-    } else {}
+    }
   }
 
-  void getMoreSentencesByKanji() async {
-    final sentences = await jsonToSentences(_unloadedSentencesStr.sublist(0,
-        _unloadedSentencesStr.length < 10 ? _unloadedSentencesStr.length : 10));
+  Future<void> getMoreSentencesByKanji() async {
+    final List<Sentence> sentences = await jsonToSentences(
+      _unloadedSentencesStr.sublist(
+        0,
+        _unloadedSentencesStr.length < 10 ? _unloadedSentencesStr.length : 10,
+      ),
+    );
 
-    _unloadedSentencesStr.removeRange(0,
-        _unloadedSentencesStr.length < 10 ? _unloadedSentencesStr.length : 10);
+    _unloadedSentencesStr.removeRange(
+      0,
+      _unloadedSentencesStr.length < 10 ? _unloadedSentencesStr.length : 10,
+    );
 
     _sentences.addAll(sentences);
 
-    if (sentences != null && !_sentencesFetcher.isClosed) {
+    if (!_sentencesFetcher.isClosed) {
       _sentencesFetcher.sink.add(_sentences);
     }
   }
 
   void resetSentencesFetcher() {
-    _sentencesFetcher.drain();
+    _sentencesFetcher.drain<void>();
     _sentences.clear();
     _unloadedSentencesStr.clear();
   }
 
   void getKanjiInfoByKanjiStr(String kanjiStr) {
-    final fetcher = BehaviorSubject<Kanji>();
+    final BehaviorSubject<Kanji> fetcher = BehaviorSubject<Kanji>();
     _singleKanjiFetchers.add(fetcher);
-    final kanji = _allKanjisMap[kanjiStr];
+    final Kanji? kanji = _allKanjisMap[kanjiStr];
     if (kanji != null && !_singleKanjiFetchers.last.isClosed) {
       _singleKanjiFetchers.last.add(kanji);
     } else {
@@ -217,11 +247,7 @@ class KanjiBloc {
     }
   }
 
-  // ignore: type_annotate_public_apis
-  void updateKanji(Kanji kanji, {isDeleted = false}) {
-    for (var i in kanji.kunyomiWords) {
-      print(i.wordText);
-    }
+  void updateKanji(Kanji kanji, {bool isDeleted = false}) {
     _allKanjisMap[kanji.kanji] = kanji;
     _allKanjisFetcher.sink.add(_allKanjisMap.values.toList());
     _singleKanjiFetchers.last.sink.add(kanji);
@@ -229,9 +255,10 @@ class KanjiBloc {
   }
 
   void addFav(String kanjiStr) {
-    final allFav = _allFavKanjisMap.keys.toList();
-    if (allFav.contains(kanjiStr) == false) {
-      _allFavKanjisMap[kanjiStr] = _allKanjisMap[kanjiStr];
+    final List<String> allFav = _allFavKanjisMap.keys.toList();
+    final Kanji? kanji = _allKanjisMap[kanjiStr];
+    if (kanji != null && !allFav.contains(kanjiStr)) {
+      _allFavKanjisMap[kanjiStr] = kanji;
       _allFavKanjisFetcher.sink.add(_allFavKanjisMap.values.toList());
       repo.addFav(kanjiStr);
 
@@ -256,9 +283,10 @@ class KanjiBloc {
   }
 
   void addStar(String kanjiStr) {
-    final allStar = _allStarKanjisMap.keys.toList();
-    if (allStar.contains(kanjiStr) == false) {
-      _allStarKanjisMap[kanjiStr] = _allKanjisMap[kanjiStr];
+    final List<String> allStar = _allStarKanjisMap.keys.toList();
+    final Kanji? kanji = _allKanjisMap[kanjiStr];
+    if (kanji != null && !allStar.contains(kanjiStr)) {
+      _allStarKanjisMap[kanjiStr] = kanji;
       _allStarKanjisFetcher.sink.add(_allStarKanjisMap.values.toList());
       repo.addStar(kanjiStr);
 
@@ -283,11 +311,11 @@ class KanjiBloc {
   }
 
   void reset() {
-    //_singleKanjiFetcher.drain();
+    //_singleKanjiFetcher.drain<void>();
     if (_singleKanjiFetchers.isNotEmpty) _singleKanjiFetchers.removeLast();
   }
 
-  Kanji getKanjiInfo(String kanjiStr) {
+  Kanji? getKanjiInfo(String kanjiStr) {
     return _allKanjisMap[kanjiStr];
   }
 
@@ -295,7 +323,7 @@ class KanjiBloc {
       repo.updateKanjiStudiedTimeStamps(kanji);
 
   void updateTimeStampsForKanjis(List<Kanji> kanjis) {
-    for (var i in kanjis) {
+    for (final Kanji i in kanjis) {
       updateTimeStampsForSingleKanji(i);
     }
   }

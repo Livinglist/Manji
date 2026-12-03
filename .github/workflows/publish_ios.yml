@@ -1,0 +1,116 @@
+name: Publish (iOS)
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_name:
+        description: 'App Store version to publish (for example 3.0.0)'
+        required: true
+        type: string
+      build_number:
+        description: 'Build number (blank increments the latest TestFlight build)'
+        required: false
+        type: string
+      upload_to_testflight:
+        description: 'Upload the signed IPA to TestFlight'
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-ios
+  cancel-in-progress: false
+
+jobs:
+  build_and_publish:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/ios/Gemfile
+      APP_STORE_CONNECT_API_KEY_ID: ${{ vars.APP_STORE_CONNECT_API_KEY_ID }}
+      APP_STORE_CONNECT_ISSUER_ID: ${{ vars.APP_STORE_CONNECT_ISSUER_ID }}
+      MANJI_BUILD_NAME: ${{ inputs.build_name }}
+      MANJI_BUILD_NUMBER: ${{ inputs.build_number }}
+      MANJI_UPLOAD_TO_TESTFLIGHT: ${{ inputs.upload_to_testflight }}
+      MANJI_OCR_ENDPOINT: ${{ vars.MANJI_OCR_ENDPOINT }}
+      MATCH_GIT_URL: ${{ vars.MATCH_GIT_URL }}
+    steps:
+      - name: Check out from git
+        uses: actions/checkout@v7
+        with:
+          lfs: true
+          persist-credentials: false
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Set up Flutter
+        uses: ./.github/actions/setup-flutter
+      - name: Validate publishing configuration
+        env:
+          APP_STORE_CONNECT_API_KEY_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY_KEY }}
+          GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          for setting in APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_API_KEY_KEY GOOGLE_SERVICE_INFO_PLIST_BASE64 MATCH_PASSWORD SSH_PRIVATE_KEY; do
+            if [ -z "${!setting}" ]; then
+              echo "::error::Configure $setting before publishing iOS."
+              exit 1
+            fi
+          done
+      - name: Restore Firebase configuration
+        env:
+          GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+        run: |
+          printf '%s' "$GOOGLE_SERVICE_INFO_PLIST_BASE64" | base64 --decode > ios/Runner/GoogleService-Info.plist
+          plutil -lint ios/Runner/GoogleService-Info.plist
+          bundle_id=$(/usr/libexec/PlistBuddy -c 'Print :BUNDLE_ID' ios/Runner/GoogleService-Info.plist)
+          test "$bundle_id" = 'jiaqifeng.kanjiDictionary'
+      - run: python3 -m unittest discover -s scripts/ci -p 'test_*.py'
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib test font_awesome_flutter/lib
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      - name: Set up Ruby and Bundler
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - name: Configure certificate repository access
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          curl --fail --silent --show-error https://api.github.com/meta > "$RUNNER_TEMP/github-meta.json"
+          jq -r '.ssh_keys[] | "github.com " + .' "$RUNNER_TEMP/github-meta.json" > "$RUNNER_TEMP/github-known-hosts"
+          test -s "$RUNNER_TEMP/github-known-hosts"
+          eval "$(ssh-agent -a "$RUNNER_TEMP/ssh_agent.sock" -s)"
+          printf 'SSH_AUTH_SOCK=%s\nSSH_AGENT_PID=%s\n' "$SSH_AUTH_SOCK" "$SSH_AGENT_PID" >> "$GITHUB_ENV"
+          printf "GIT_SSH_COMMAND=ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile='%s'\n" "$RUNNER_TEMP/github-known-hosts" >> "$GITHUB_ENV"
+          printf '%s\n' "$SSH_PRIVATE_KEY" | ssh-add -
+      - name: Build and optionally publish to TestFlight
+        working-directory: ios
+        env:
+          APP_STORE_CONNECT_API_KEY_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY_KEY }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+        run: bundle exec fastlane beta
+      - name: Upload signed iOS artifacts
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: manji-ios-${{ github.run_number }}
+          path: |
+            build/ios/archive/*.ipa
+            build/ios/archive/*.dSYM.zip
+          if-no-files-found: error
+          retention-days: 14
+      - name: Clean up signing access
+        if: ${{ always() }}
+        run: |
+          if [ -n "${SSH_AGENT_PID:-}" ]; then
+            ssh-agent -k
+          fi
+          rm -f ios/Runner/GoogleService-Info.plist "$RUNNER_TEMP/github-known-hosts" "$RUNNER_TEMP/github-meta.json"

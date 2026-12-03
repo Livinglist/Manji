@@ -1,38 +1,31 @@
 import 'package:flutter/services.dart';
 
 abstract class Kana {
+  Kana({required this.kana, required this.pron});
+
+  Kana.fromMap(Map<String, dynamic> map)
+    : kana = map['Kana'] as String,
+      pron = map['Pron'] as String;
+
   String kana;
   String pron;
-  ByteData byteData;
-
-  Kana({this.kana, this.pron});
-
-  Kana.fromMap(Map map) {
-    kana = map['Kana'];
-    pron = map['Pron'];
-  }
+  ByteData? byteData;
 }
 
 class Hiragana extends Kana {
-  String get hiragana => super.kana;
-  String get pron => super.pron;
+  Hiragana({required String hiragana, required super.pron})
+    : super(kana: hiragana);
 
-  Hiragana({String hiragana, String pron}) : super(kana: hiragana, pron: pron);
+  Hiragana.fromMap(super.map) : super.fromMap();
 
-  Hiragana.fromMap(Map map) {
-    super.kana = map['Kana'];
-    super.pron = map['Pron'];
-  }
+  String get hiragana => kana;
 }
 
 class Katakana extends Kana {
-  String get katakana => super.kana;
-  String get pron => super.pron;
+  Katakana({required String katakana, required super.pron})
+    : super(kana: katakana);
 
-  Katakana({String katakana, String pron}) : super(kana: katakana, pron: pron);
+  Katakana.fromMap(super.map) : super.fromMap();
 
-  Katakana.fromMap(Map map) {
-    super.kana = map['Kana'];
-    super.pron = map['Pron'];
-  }
+  String get katakana => kana;
 }

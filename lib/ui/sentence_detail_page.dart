@@ -1,36 +1,38 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-
-import '../bloc/kanji_bloc.dart';
-import '../bloc/kanji_list_bloc.dart';
-import '../models/sentence.dart';
-import '../utils/string_extension.dart';
-import 'components/furigana_text.dart';
-import 'components/kanji_list_tile.dart';
+import 'package:kanji_dictionary/bloc/kanji_bloc.dart';
+import 'package:kanji_dictionary/bloc/kanji_list_bloc.dart';
+import 'package:kanji_dictionary/ui/components/furigana_text.dart';
+import 'package:kanji_dictionary/ui/components/kanji_list_tile.dart';
+import 'package:kanji_dictionary/utils/string_extension.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SentenceDetailPage extends StatefulWidget {
+  const SentenceDetailPage({required this.sentence, super.key});
+
   final Sentence sentence;
 
-  SentenceDetailPage({this.sentence});
-
   @override
-  State<StatefulWidget> createState() => SentenceDetailPageState();
+  State<SentenceDetailPage> createState() => SentenceDetailPageState();
 }
 
 class SentenceDetailPageState extends State<SentenceDetailPage> {
-  final scrollController = ScrollController();
-  final flutterTts = FlutterTts();
+  final ScrollController scrollController = ScrollController();
+  final FlutterTts flutterTts = FlutterTts();
   bool showShadow = false;
-  double width;
+  late double width;
 
   @override
   void initState() {
-    flutterTts.setIosAudioCategory(IosTextToSpeechAudioCategory.playAndRecord, [
-      IosTextToSpeechAudioCategoryOptions.allowBluetooth,
-      IosTextToSpeechAudioCategoryOptions.allowBluetoothA2DP,
-      IosTextToSpeechAudioCategoryOptions.mixWithOthers
-    ]);
-    flutterTts.setLanguage("ja");
+    flutterTts
+      ..setIosAudioCategory(
+        IosTextToSpeechAudioCategory.playAndRecord,
+        <IosTextToSpeechAudioCategoryOptions>[
+          IosTextToSpeechAudioCategoryOptions.allowBluetooth,
+          IosTextToSpeechAudioCategoryOptions.allowBluetoothA2DP,
+          IosTextToSpeechAudioCategoryOptions.mixWithOthers,
+        ],
+      )
+      ..setLanguage('ja');
 
     scrollController.addListener(() {
       if (mounted) {
@@ -53,74 +55,74 @@ class SentenceDetailPageState extends State<SentenceDetailPage> {
   Widget build(BuildContext context) {
     width = MediaQuery.of(context).size.width;
     return Scaffold(
-        backgroundColor: Theme.of(context).primaryColor,
-        appBar: AppBar(
-          elevation: showShadow ? 8 : 0,
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.volume_up),
-              onPressed: () => flutterTts.speak(widget.sentence.text),
+      backgroundColor: Theme.of(context).primaryColor,
+      appBar: AppBar(
+        elevation: showShadow ? 8 : 0,
+        actions: <Widget>[
+          IconButton(
+            icon: const Icon(Icons.volume_up),
+            onPressed: () => flutterTts.speak(widget.sentence.text),
+          ),
+          IconButton(
+            icon: const Icon(Icons.playlist_add, size: 28),
+            onPressed: onAddPressed,
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        controller: scrollController,
+        child: Column(
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: FuriganaText(
+                text: widget.sentence.text,
+                tokens: widget.sentence.tokens,
+                style: const TextStyle(fontSize: 22),
+              ),
             ),
-            IconButton(
-              icon: const Icon(Icons.playlist_add, size: 28),
-              onPressed: onAddPressed,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Text(
+                widget.sentence.englishText,
+                style: const TextStyle(color: Colors.white54, fontSize: 14),
+              ),
             ),
+            for (final Kanji kanji
+                in widget.sentence.text
+                    .getKanjis()
+                    .map((String e) => KanjiBloc.instance.allKanjisMap[e])
+                    .whereType<Kanji>())
+              KanjiListTile(kanji: kanji),
+            const SizedBox(height: 24),
           ],
         ),
-        body: SingleChildScrollView(
-          controller: scrollController,
-          child: Column(
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                child: FuriganaText(
-                  text: widget.sentence.text,
-                  tokens: widget.sentence.tokens,
-                  style: const TextStyle(fontSize: 22),
-                ),
-              ),
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                child: Text(
-                  widget.sentence.englishText,
-                  style: const TextStyle(color: Colors.white54, fontSize: 14),
-                ),
-              ),
-              for (var kanji in widget.sentence.text
-                  .getKanjis()
-                  .map((e) => KanjiBloc.instance.allKanjisMap[e])
-                  .toList()
-                    ..removeWhere((e) => e == null))
-                KanjiListTile(kanji: kanji),
-              const SizedBox(
-                height: 24,
-              )
-            ],
-          ),
-        ));
+      ),
+    );
   }
 
   void onAddPressed() {
-    showDialog(
-        context: context,
-        builder: (_) {
-          return Center(
-            child: Container(
-              width: MediaQuery.of(context).size.width * 0.8,
-              child: Material(
-                shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(4))),
-                child: StreamBuilder(
-                    stream: KanjiListBloc.instance.kanjiLists,
-                    builder: (_, snapshot) {
+    showDialog<void>(
+      context: context,
+      builder: (BuildContext _) {
+        return Center(
+          child: SizedBox(
+            width: MediaQuery.of(context).size.width * 0.8,
+            child: Material(
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(4)),
+              ),
+              child: StreamBuilder<List<KanjiList>>(
+                stream: KanjiListBloc.instance.kanjiLists,
+                builder:
+                    (BuildContext _, AsyncSnapshot<List<KanjiList>> snapshot) {
                       if (snapshot.hasData) {
-                        final kanjiLists = snapshot.data;
+                        final List<KanjiList> kanjiLists = snapshot.data!;
 
                         if (kanjiLists.isEmpty) {
-                          return Container(
+                          return const SizedBox(
                             height: 200,
-                            child: const Center(
+                            child: Center(
                               child: Text(
                                 "You don't have any list yet.",
                                 style: TextStyle(color: Colors.black54),
@@ -130,60 +132,72 @@ class SentenceDetailPageState extends State<SentenceDetailPage> {
                         }
 
                         return ListView.separated(
-                            shrinkWrap: true,
-                            itemBuilder: (_, index) {
-                              final kanjiList = kanjiLists[index];
+                          shrinkWrap: true,
+                          itemBuilder: (BuildContext _, int index) {
+                            final KanjiList kanjiList = kanjiLists[index];
 
-                              var subtitle = '';
+                            String subtitle = '';
 
-                              if (kanjiList.kanjiCount > 0) {
-                                subtitle += '${kanjiList.kanjiCount} Kanji';
-                              }
+                            if (kanjiList.kanjiCount > 0) {
+                              subtitle += '${kanjiList.kanjiCount} Kanji';
+                            }
 
-                              if (kanjiList.wordCount > 0) {
-                                subtitle +=
-                                    '${subtitle.isEmpty ? '' : ', '}${'${kanjiList.wordCount} Words'}';
-                              }
+                            if (kanjiList.wordCount > 0) {
+                              subtitle +=
+                                  '${subtitle.isEmpty ? '' : ', '}'
+                                  '${kanjiList.wordCount} Words';
+                            }
 
-                              if (kanjiList.wordCount == 1) {
-                                subtitle =
-                                    subtitle.substring(0, subtitle.length - 1);
-                              }
+                            if (kanjiList.wordCount == 1) {
+                              subtitle = subtitle.substring(
+                                0,
+                                subtitle.length - 1,
+                              );
+                            }
 
-                              if (kanjiList.sentenceCount > 0) {
-                                subtitle +=
-                                    '${subtitle.isEmpty ? '' : ', '}${'${kanjiList.sentenceCount} Sentences'}';
-                              }
+                            if (kanjiList.sentenceCount > 0) {
+                              subtitle +=
+                                  '${subtitle.isEmpty ? '' : ', '}'
+                                  '${kanjiList.sentenceCount} Sentences';
+                            }
 
-                              if (kanjiList.sentenceCount == 1) {
-                                subtitle =
-                                    subtitle.substring(0, subtitle.length - 1);
-                              }
+                            if (kanjiList.sentenceCount == 1) {
+                              subtitle = subtitle.substring(
+                                0,
+                                subtitle.length - 1,
+                              );
+                            }
 
-                              if (subtitle.isEmpty) {
-                                subtitle = 'Empty';
-                              }
+                            if (subtitle.isEmpty) {
+                              subtitle = 'Empty';
+                            }
 
-                              return ListTile(
-                                title: Text(kanjiLists[index].name,
-                                    style:
-                                        const TextStyle(color: Colors.black)),
-                                subtitle: Text(subtitle),
-                                onTap: () {
-                                  Navigator.pop(context);
-                                  KanjiListBloc.instance
-                                      .addSentence(kanjiList, widget.sentence);
-                                  ScaffoldMessenger.of(context)
-                                      .hideCurrentSnackBar();
-                                  ScaffoldMessenger.of(context)
-                                      .showSnackBar(SnackBar(
+                            return ListTile(
+                              title: Text(
+                                kanjiLists[index].name,
+                                style: const TextStyle(color: Colors.black),
+                              ),
+                              subtitle: Text(subtitle),
+                              onTap: () {
+                                Navigator.pop(context);
+                                KanjiListBloc.instance.addSentence(
+                                  kanjiList,
+                                  widget.sentence,
+                                );
+                                ScaffoldMessenger.of(context)
+                                    .hideCurrentSnackBar();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
                                     content: Text(
-                                      'This sentence has been added to ${kanjiList.name}',
-                                      style:
-                                          const TextStyle(color: Colors.black),
+                                      'This sentence has been added '
+                                      'to ${kanjiList.name}',
+                                      style: const TextStyle(
+                                        color: Colors.black,
+                                      ),
                                     ),
-                                    backgroundColor:
-                                        Theme.of(context).accentColor,
+                                    backgroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .secondary,
                                     action: SnackBarAction(
                                       label: 'Dismiss',
                                       onPressed: () =>
@@ -191,27 +205,31 @@ class SentenceDetailPageState extends State<SentenceDetailPage> {
                                               .hideCurrentSnackBar(),
                                       textColor: Colors.blueGrey,
                                     ),
-                                  ));
-                                },
-                              );
-                            },
-                            separatorBuilder: (_, index) =>
-                                const Divider(height: 0),
-                            itemCount: kanjiLists.length);
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                          separatorBuilder: (BuildContext _, int index) =>
+                              const Divider(height: 0),
+                          itemCount: kanjiLists.length,
+                        );
                       } else {
                         return Container();
                       }
-                    }),
+                    },
               ),
             ),
-          );
-        });
+          ),
+        );
+      },
+    );
   }
 
   List<String> getKanjis(List<Token> tokens) {
-    final kanjis = <String>[];
-    for (var token in tokens) {
-      for (var i = 0; i < token.text.length; i++) {
+    final List<String> kanjis = <String>[];
+    for (final Token token in tokens) {
+      for (int i = 0; i < token.text.length; i++) {
         if (token.text.codeUnitAt(i) > 12543) {
           if (!kanjis.contains(token.text[i])) kanjis.add(token.text[i]);
         }
@@ -221,15 +239,15 @@ class SentenceDetailPageState extends State<SentenceDetailPage> {
   }
 
   List<Kanji> getKanjiInfos(List<Token> tokens) {
-    final kanjiStrs = <String>[];
-    final kanjis = <Kanji>[];
-    for (var token in tokens) {
-      for (var i = 0; i < token.text.length; i++) {
-        final currentStr = token.text[i];
+    final List<String> kanjiStrs = <String>[];
+    final List<Kanji> kanjis = <Kanji>[];
+    for (final Token token in tokens) {
+      for (int i = 0; i < token.text.length; i++) {
+        final String currentStr = token.text[i];
         if (token.text.codeUnitAt(i) > 12543 &&
             !kanjiStrs.contains(currentStr)) {
           kanjiStrs.add(currentStr);
-          final kanjiInfo = KanjiBloc.instance.getKanjiInfo(currentStr);
+          final Kanji? kanjiInfo = KanjiBloc.instance.getKanjiInfo(currentStr);
           if (kanjiInfo != null) kanjis.add(kanjiInfo);
         }
       }
@@ -237,8 +255,8 @@ class SentenceDetailPageState extends State<SentenceDetailPage> {
     return kanjis;
   }
 
-  String getSingleKanji(String text) {
-    for (var i = 0; i < text.length; i++) {
+  String? getSingleKanji(String text) {
+    for (int i = 0; i < text.length; i++) {
       if (text.codeUnitAt(i) > 12543) {
         return text[i];
       }

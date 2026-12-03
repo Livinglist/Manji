@@ -1,45 +1,43 @@
-import 'package:googleapis/vision/v1.dart';
-import 'package:googleapis_auth/auth_io.dart';
+import 'dart:convert';
 
-import '../utils/string_extension.dart';
-import 'google_api_credentials.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:http/http.dart' as http;
 
-const _scopes = [VisionApi.cloudVisionScope];
+import 'package:kanji_dictionary/utils/string_extension.dart';
 
 class GoogleApiProvider {
-  static Future<String> extractTextFromImage(String imgStr) async {
-    print("before starting extract text from image");
-    return clientViaServiceAccount(credentials, _scopes).then((httpClient) {
-      final vision = VisionApi(httpClient);
+  static const String _endpoint = String.fromEnvironment('MANJI_OCR_ENDPOINT');
 
-      final r = BatchAnnotateImagesRequest();
-      r.requests = [
-        AnnotateImageRequest.fromJson({
-          "image": {
-            "content": imgStr,
-          },
-          "features": [
-            {"type": "TEXT_DETECTION", "maxResults": 1}
-          ],
-          "imageContext": {
-            "languageHints": ["ja"],
-          }
-        })
-      ];
-
-      return vision.images.annotate(r).then((batchAnnotateImagesResponse) {
-        return batchAnnotateImagesResponse
-                .responses.single.textAnnotations.isEmpty
-            ? ""
-            : batchAnnotateImagesResponse
-                .responses.single.fullTextAnnotation.text;
-      });
-    }, onError: (err) {
-      print(err);
-    }).catchError(print);
+  /// Calls an authenticated backend which performs Google Vision OCR.
+  /// Service account credentials belong on the backend, never in the app.
+  static Future<String> extractTextFromImage(String image) async {
+    if (_endpoint.isEmpty) {
+      throw StateError(
+        'Configure MANJI_OCR_ENDPOINT to enable text recognition.',
+      );
+    }
+    final Uri endpoint = Uri.parse(_endpoint);
+    if (endpoint.scheme != 'https') {
+      throw StateError('MANJI_OCR_ENDPOINT must use HTTPS.');
+    }
+    final String? token = await FirebaseAuth.instance.currentUser?.getIdToken();
+    if (token == null) throw StateError('Sign in to use text recognition.');
+    final http.Response response = await http.post(
+      endpoint,
+      headers: <String, String>{
+        'Authorization': 'Bearer $token',
+        'Content-Type': 'application/json',
+      },
+      body: jsonEncode(<String, String>{'image': image}),
+    );
+    if (response.statusCode != 200) {
+      throw StateError('Text recognition failed (${response.statusCode}).');
+    }
+    final Map<String, dynamic> result =
+        jsonDecode(response.body) as Map<String, dynamic>;
+    return result['text'] as String? ?? '';
   }
 
-  static Future<List<String>> extractKanjiFromImage(String imgStr) =>
-      extractTextFromImage(imgStr)
-          .then<List<String>>((text) => text.getKanjis());
+  static Future<List<String>> extractKanjiFromImage(String image) async =>
+      (await extractTextFromImage(image)).getKanjis();
 }

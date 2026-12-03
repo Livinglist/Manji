@@ -1,0 +1,5 @@
+# Copy to key.properties for a local signed Android build; do not commit secrets.
+storePassword=YOUR_KEYSTORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=YOUR_KEY_ALIAS
+storeFile=/absolute/path/to/your/manji-release.jks

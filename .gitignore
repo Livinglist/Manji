@@ -36,6 +36,9 @@
 **/android/gradlew
 **/android/gradlew.bat
 **/android/local.properties
+**/android/key.properties
+*.jks
+*.keystore
 **/android/**/GeneratedPluginRegistrant.java
 
 **/android/app/google-services.json
@@ -77,3 +80,16 @@
 !/packages/flutter_tools/test/data/dart_dependencies_test/**/.packages
 
 
+
+# Generated Flutter registrants and local SDK selection.
+lib/generated_plugin_registrant.dart
+.fvm/
+**/ios/Flutter/ephemeral/
+
+# Local Bundler/Fastlane output; Gemfile.lock is tracked.
+**/ios/.bundle/
+**/ios/vendor/bundle/
+**/ios/fastlane/report.xml
+**/ios/fastlane/Preview.html
+**/ios/fastlane/screenshots/
+**/ios/fastlane/test_output/

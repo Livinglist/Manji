@@ -1,60 +1,45 @@
-import '../resource/constants.dart';
+import 'package:kanji_dictionary/resource/constants.dart';
 
 enum WordType { noun, verb, adjective }
 
 class Word {
+  Word({
+    required this.wordText,
+    required this.wordFurigana,
+    required this.meanings,
+  });
+
+  Word.fromString(String str)
+    : wordText = str.split('^')[0],
+      wordFurigana = str.split('^')[1],
+      meanings = str.split('^')[2];
+
+  Word.fromMap(Map<String, dynamic> map)
+    : wordText = map[Keys.wordTextKey] as String,
+      wordFurigana = map[Keys.wordFuriganaKey] as String,
+      meanings = map[Keys.wordMeaningsKey] as String;
+
   String wordText;
   String wordFurigana;
   String meanings;
 
-  Word({this.wordText, this.wordFurigana, this.meanings});
+  Map<String, dynamic> toMap() => <String, dynamic>{
+    Keys.wordTextKey: wordText,
+    Keys.wordFuriganaKey: wordFurigana,
+    Keys.wordMeaningsKey: meanings,
+  };
 
   @override
-  String toString() {
-    return "$wordText^$wordFurigana^$meanings";
-  }
-
-  Word.fromString(String str) {
-    final subStrs = str.split('^');
-    wordText = subStrs[0];
-    wordFurigana = subStrs[1];
-    meanings = subStrs[2];
-  }
-
-  Map toMap() => {
-        Keys.wordTextKey: wordText,
-        Keys.wordFuriganaKey: wordFurigana,
-        Keys.wordMeaningsKey: meanings
-      };
-
-  Word.fromMap(Map map) {
-    wordText = map[Keys.wordTextKey];
-    wordFurigana = map[Keys.wordFuriganaKey];
-    meanings = map[Keys.wordMeaningsKey];
-  }
+  String toString() => '$wordText^$wordFurigana^$meanings';
 
   @override
   // ignore: avoid_equals_and_hash_code_on_mutable_classes
-  bool operator ==(Object other) {
-    if (other is Word &&
-        other.wordText == wordText &&
-        other.meanings == meanings) return true;
-    return false;
-  }
+  bool operator ==(Object other) =>
+      other is Word && other.wordText == wordText && other.meanings == meanings;
 
   @override
   // ignore: avoid_equals_and_hash_code_on_mutable_classes
   int get hashCode => wordText.hashCode + meanings.hashCode;
 }
 
-String wordTypeToString(WordType wordType) {
-  switch (wordType) {
-    case WordType.noun:
-      return 'noun';
-    case WordType.verb:
-      return 'verb';
-    case WordType.adjective:
-      return 'adjective';
-  }
-  return '';
-}
+String wordTypeToString(WordType wordType) => wordType.name;

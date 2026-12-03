@@ -1,48 +1,48 @@
-import 'package:flutter/material.dart';
+import 'package:kanji_dictionary/bloc/kanji_bloc.dart';
+import 'package:kanji_dictionary/bloc/search_bloc.dart';
+import 'package:kanji_dictionary/ui/components/kanji_list_tile.dart';
+import 'package:kanji_dictionary/ui/kanji_detail_page/kanji_detail_page.dart';
+import 'package:kanji_dictionary/ui/radicals_page.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:vibration/vibration.dart';
-
-import '../bloc/kanji_bloc.dart';
-import '../bloc/search_bloc.dart';
-import '../ui/radicals_page.dart';
-import 'components/kanji_list_tile.dart';
-import 'kanji_detail_page/kanji_detail_page.dart';
 
 double _filterPanelHeight = 140;
 
 class SearchResultPage extends StatefulWidget {
-  final String text;
-  final String radicals;
+  const SearchResultPage({this.text, this.radicals, super.key})
+    : assert(text != null || radicals != null, 'A search query is required');
 
-  SearchResultPage({this.text, this.radicals})
-      : assert(text != null || radicals != null);
+  final String? text;
+  final String? radicals;
 
   @override
-  State<StatefulWidget> createState() => _SearchResultPageState();
+  State<SearchResultPage> createState() => _SearchResultPageState();
 }
 
 class _SearchResultPageState extends State<SearchResultPage>
     with SingleTickerProviderStateMixin {
-  final scrollController = ScrollController();
-  final searchBloc = SearchBloc();
-  final Map<int, bool> jlptMap = {
+  final ScrollController scrollController = ScrollController();
+  final SearchBloc searchBloc = SearchBloc();
+  final Map<int, bool> jlptMap = <int, bool>{
     1: false,
     2: false,
     3: false,
     4: false,
-    5: false
+    5: false,
   };
-  final Map<int, bool> gradeMap = {
+  final Map<int, bool> gradeMap = <int, bool>{
     0: false, //Junior High
     1: false,
     2: false,
     3: false,
     4: false,
     5: false,
-    6: false
+    6: false,
   };
-  AnimationController animationController;
-  Map<String, bool> radicalsMap = {};
-  bool showShadow = false, shouldVibrate = false;
+  late final AnimationController animationController;
+  Map<String, bool> radicalsMap = <String, bool>{};
+  bool showShadow = false;
+  bool shouldVibrate = false;
 
   @override
   void initState() {
@@ -64,23 +64,25 @@ class _SearchResultPageState extends State<SearchResultPage>
       if (mounted) {
         animationController.value =
             scrollController.offset >= _filterPanelHeight
-                ? 0
-                : 1 - scrollController.offset / _filterPanelHeight;
+            ? 0
+            : 1 - scrollController.offset / _filterPanelHeight;
       }
     });
 
     animationController = AnimationController(vsync: this, value: 1);
 
-    radicalsMap = radicalsToMeaning.map((key, value) => MapEntry(key, false));
+    radicalsMap = radicalsToMeaning.map(
+      (String key, String value) => MapEntry<String, bool>(key, false),
+    );
 
-    if (widget.text != null) searchBloc.search(widget.text);
+    if (widget.text != null) searchBloc.search(widget.text!);
 
     if (widget.radicals != null) {
-      radicalsMap[widget.radicals] = true;
+      radicalsMap[widget.radicals!] = true;
       searchBloc.filter(jlptMap, gradeMap, radicalsMap);
     }
 
-    Vibration.hasCustomVibrationsSupport().then((hasCoreHaptics) {
+    Vibration.hasCustomVibrationsSupport().then((bool hasCoreHaptics) {
       setState(() {
         shouldVibrate = hasCoreHaptics;
       });
@@ -92,215 +94,243 @@ class _SearchResultPageState extends State<SearchResultPage>
   @override
   void dispose() {
     scrollController.dispose();
+    animationController.dispose();
+    searchBloc.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        backgroundColor: Theme.of(context).primaryColor,
-        appBar: AppBar(
-          elevation: showShadow ? 8 : 0,
-          actions: <Widget>[
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: StreamBuilder(
-                stream: searchBloc.results,
-                builder: (_, snapshot) {
-                  if (snapshot.hasData) {
-                    final kanjis = snapshot.data;
+      backgroundColor: Theme.of(context).primaryColor,
+      appBar: AppBar(
+        elevation: showShadow ? 8 : 0,
+        actions: <Widget>[
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: StreamBuilder<List<Kanji>>(
+              stream: searchBloc.results,
+              builder: (BuildContext _, AsyncSnapshot<List<Kanji>> snapshot) {
+                if (snapshot.hasData) {
+                  final List<Kanji> kanjis = snapshot.data!;
 
-                    return Center(child: Text('${kanjis.length} kanji found'));
-                  }
-                  return Container();
-                },
-              ),
-            )
-          ],
-        ),
-        body: Stack(
-          children: <Widget>[
-            Positioned.fill(
-              child: StreamBuilder(
-                stream: searchBloc.results,
-                builder: (_, snapshot) {
-                  if (snapshot.hasData) {
-                    final kanjis = snapshot.data;
-
-                    return kanjis.isNotEmpty
-                        ? _KanjiListView(
-                            kanjis: kanjis, scrollController: scrollController)
-                        : const Center(
-                            child: Text(
-                              'No results found _(┐「ε:)_',
-                              style: TextStyle(color: Colors.white70),
-                            ),
-                          );
-                  }
-                  return const Center(child: CircularProgressIndicator());
-                },
-              ),
+                  return Center(child: Text('${kanjis.length} kanji found'));
+                }
+                return Container();
+              },
             ),
-            Align(
-                alignment: Alignment.topCenter,
-                child: AnimatedBuilder(
-                  animation: animationController,
-                  child: SingleChildScrollView(
-                    physics: const NeverScrollableScrollPhysics(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Wrap(
-                            alignment: WrapAlignment.start,
-                            spacing: 8,
-                            children: <Widget>[
-                              const SizedBox(width: 4),
-                              for (var n in jlptMap.keys)
-                                FilterChip(
-                                    selected: jlptMap[n],
-                                    elevation: 4,
-                                    label: Text("N$n"),
-                                    onSelected: (val) {
-                                      if (shouldVibrate) {
-                                        Vibration.cancel().then((_) {
-                                          Vibration.vibrate(
-                                              pattern: [0, 5],
-                                              intensities: [200]);
-                                        });
-                                      }
+          ),
+        ],
+      ),
+      body: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: StreamBuilder<List<Kanji>>(
+              stream: searchBloc.results,
+              builder: (BuildContext _, AsyncSnapshot<List<Kanji>> snapshot) {
+                if (snapshot.hasData) {
+                  final List<Kanji> kanjis = snapshot.data!;
 
-                                      setState(() {
-                                        jlptMap[n] = !jlptMap[n];
-                                      });
-
-                                      searchBloc.filter(
-                                          jlptMap, gradeMap, radicalsMap);
-                                    })
-                            ],
+                  return kanjis.isNotEmpty
+                      ? _KanjiListView(
+                          kanjis: kanjis,
+                          scrollController: scrollController,
+                        )
+                      : const Center(
+                          child: Text(
+                            'No results found _(┐「ε:)_',
+                            style: TextStyle(color: Colors.white70),
                           ),
-                        ),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Wrap(
-                            alignment: WrapAlignment.start,
-                            spacing: 8,
-                            children: <Widget>[
-                              const SizedBox(width: 4),
-                              for (var g in gradeMap.keys)
-                                FilterChip(
-                                    selected: gradeMap[g],
-                                    elevation: 4,
-                                    label: Text(getGradeStr(g)),
-                                    onSelected: (val) {
-                                      if (shouldVibrate) {
-                                        Vibration.cancel().then((_) {
-                                          Vibration.vibrate(
-                                              pattern: [0, 5],
-                                              intensities: [200]);
-                                        });
-                                      }
+                        );
+                }
+                return const Center(child: CircularProgressIndicator());
+              },
+            ),
+          ),
+          Align(
+            alignment: Alignment.topCenter,
+            child: AnimatedBuilder(
+              animation: animationController,
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Wrap(
+                        spacing: 8,
+                        children: <Widget>[
+                          const SizedBox(width: 4),
+                          for (final int n in jlptMap.keys)
+                            FilterChip(
+                              selected: jlptMap[n]!,
+                              elevation: 4,
+                              label: Text('N$n'),
+                              onSelected: (bool val) {
+                                if (shouldVibrate) {
+                                  Vibration.cancel().then((_) {
+                                    Vibration.vibrate(
+                                      pattern: <int>[0, 5],
+                                      intensities: <int>[200],
+                                    );
+                                  });
+                                }
 
-                                      setState(() {
-                                        gradeMap[g] = !gradeMap[g];
-                                      });
+                                setState(() {
+                                  jlptMap[n] = !jlptMap[n]!;
+                                });
 
-                                      searchBloc.filter(
-                                          jlptMap, gradeMap, radicalsMap);
-                                    })
-                            ],
-                          ),
-                        ),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Wrap(
-                            alignment: WrapAlignment.start,
-                            spacing: 8,
-                            children: <Widget>[
-                              const SizedBox(width: 4),
-                              for (var r
-                                  in radicalsMap.keys.toList().sublist(0, 4))
-                                FilterChip(
-                                    selected: radicalsMap[r],
-                                    elevation: 4,
-                                    label: Text(r),
-                                    onSelected: (val) {
-                                      if (shouldVibrate) {
-                                        Vibration.cancel().then((_) {
-                                          Vibration.vibrate(
-                                              pattern: [0, 5],
-                                              intensities: [200]);
-                                        });
-                                      }
+                                searchBloc.filter(
+                                  jlptMap,
+                                  gradeMap,
+                                  radicalsMap,
+                                );
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Wrap(
+                        spacing: 8,
+                        children: <Widget>[
+                          const SizedBox(width: 4),
+                          for (final int g in gradeMap.keys)
+                            FilterChip(
+                              selected: gradeMap[g]!,
+                              elevation: 4,
+                              label: Text(getGradeStr(g)),
+                              onSelected: (bool val) {
+                                if (shouldVibrate) {
+                                  Vibration.cancel().then((_) {
+                                    Vibration.vibrate(
+                                      pattern: <int>[0, 5],
+                                      intensities: <int>[200],
+                                    );
+                                  });
+                                }
 
-                                      setState(() {
-                                        radicalsMap[r] = !radicalsMap[r];
-                                      });
+                                setState(() {
+                                  gradeMap[g] = !gradeMap[g]!;
+                                });
 
-                                      searchBloc.filter(
-                                          jlptMap, gradeMap, radicalsMap);
-                                    }),
-                              for (var r in radicalsMap.keys
+                                searchBloc.filter(
+                                  jlptMap,
+                                  gradeMap,
+                                  radicalsMap,
+                                );
+                              },
+                            ),
+                        ],
+                      ),
+                    ),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Wrap(
+                        spacing: 8,
+                        children: <Widget>[
+                          const SizedBox(width: 4),
+                          for (final String r
+                              in radicalsMap.keys.toList().sublist(0, 4))
+                            FilterChip(
+                              selected: radicalsMap[r]!,
+                              elevation: 4,
+                              label: Text(r),
+                              onSelected: (bool val) {
+                                if (shouldVibrate) {
+                                  Vibration.cancel().then((_) {
+                                    Vibration.vibrate(
+                                      pattern: <int>[0, 5],
+                                      intensities: <int>[200],
+                                    );
+                                  });
+                                }
+
+                                setState(() {
+                                  radicalsMap[r] = !radicalsMap[r]!;
+                                });
+
+                                searchBloc.filter(
+                                  jlptMap,
+                                  gradeMap,
+                                  radicalsMap,
+                                );
+                              },
+                            ),
+                          for (final String r
+                              in radicalsMap.keys
                                   .toList()
                                   .sublist(4)
-                                  .where((element) => radicalsMap[element]))
-                                FilterChip(
-                                    selected: true,
-                                    elevation: 4,
-                                    label: Text(r),
-                                    onSelected: (val) {
-                                      if (shouldVibrate) {
-                                        Vibration.cancel().then((_) {
-                                          Vibration.vibrate(
-                                              pattern: [0, 5],
-                                              intensities: [200]);
-                                        });
-                                      }
+                                  .where(
+                                    (String element) => radicalsMap[element]!,
+                                  ))
+                            FilterChip(
+                              selected: true,
+                              elevation: 4,
+                              label: Text(r),
+                              onSelected: (bool val) {
+                                if (shouldVibrate) {
+                                  Vibration.cancel().then((_) {
+                                    Vibration.vibrate(
+                                      pattern: <int>[0, 5],
+                                      intensities: <int>[200],
+                                    );
+                                  });
+                                }
 
-                                      setState(() {
-                                        radicalsMap[r] = !radicalsMap[r];
-                                      });
+                                setState(() {
+                                  radicalsMap[r] = !radicalsMap[r]!;
+                                });
 
-                                      searchBloc.filter(
-                                          jlptMap, gradeMap, radicalsMap);
-                                    }),
-                              Hero(
-                                tag: 'hero',
-                                child: MaterialButton(
-                                  onPressed: showRadicalsDialog,
-                                  child: const Text('More Radicals'),
-                                  shape: const StadiumBorder(),
-                                  color: Colors.grey,
-                                  height: 32,
-                                ),
-                              )
-                            ],
+                                searchBloc.filter(
+                                  jlptMap,
+                                  gradeMap,
+                                  radicalsMap,
+                                );
+                              },
+                            ),
+                          Hero(
+                            tag: 'hero',
+                            child: MaterialButton(
+                              onPressed: showRadicalsDialog,
+                              shape: const StadiumBorder(),
+                              color: Colors.grey,
+                              height: 32,
+                              child: const Text('More Radicals'),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  builder: (_, child) {
-                    return Opacity(
-                      opacity: animationController.value,
-                      child:
-                          animationController.value <= 0 ? Container() : child,
-                    );
-                  },
-                )),
-          ],
-        ));
+                  ],
+                ),
+              ),
+              builder: (BuildContext _, Widget? child) {
+                return Opacity(
+                  opacity: animationController.value,
+                  child: animationController.value <= 0 ? Container() : child,
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void showRadicalsDialog() {
-    Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) => RadicalsPage(
-                selectedRadicals: radicalsMap.keys
-                    .where((element) => radicalsMap[element])
-                    .toList()))).then((value) {
+    Navigator.push<Map<String, bool>>(
+      context,
+      MaterialPageRoute<Map<String, bool>>(
+        builder: (BuildContext _) => RadicalsPage(
+          selectedRadicals: radicalsMap.keys
+              .where((String element) => radicalsMap[element]!)
+              .toList(),
+        ),
+      ),
+    ).then((Map<String, bool>? value) {
       if (value != null) {
         setState(() {
           radicalsMap = value;
@@ -331,48 +361,40 @@ class _SearchResultPageState extends State<SearchResultPage>
 }
 
 class _KanjiListView extends StatelessWidget {
-  final List<Kanji> kanjis;
-  final String fallBackFont;
-  final ValueChanged<String> onLongPressed;
-  final bool canRemove;
-  final ScrollController scrollController;
-  final ScrollPhysics scrollPhysics;
+  const _KanjiListView({required this.kanjis, this.scrollController});
 
-  _KanjiListView(
-      {this.kanjis,
-      this.fallBackFont,
-      this.onLongPressed,
-      this.canRemove = false,
-      this.scrollController,
-      this.scrollPhysics = const AlwaysScrollableScrollPhysics()})
-      : assert(kanjis != null);
+  final List<Kanji> kanjis;
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) {
-    final children = <Widget>[];
-
-    children.add(Container(
-      height: _filterPanelHeight,
-    ));
-    for (final kanji in kanjis) {
-      children.add(Material(
-        color: Theme.of(context).primaryColor,
-        child: KanjiListTile(
-          kanji: kanji,
-          onLongPressed: onLongPressed,
-          onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => KanjiDetailPage(kanji: kanji))),
-        ),
-      ));
-      children.add(const Divider(height: 0));
+    final List<Widget> children = <Widget>[
+      Container(height: _filterPanelHeight),
+    ];
+    for (final Kanji kanji in kanjis) {
+      children
+        ..add(
+          Material(
+            color: Theme.of(context).primaryColor,
+            child: KanjiListTile(
+              kanji: kanji,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (BuildContext _) => KanjiDetailPage(kanji: kanji),
+                ),
+              ),
+            ),
+          ),
+        )
+        ..add(const Divider(height: 0));
     }
-    children.removeLast();
-    children.add(Container(
-      height: _filterPanelHeight,
-    ));
+    children
+      ..removeLast()
+      ..add(Container(height: _filterPanelHeight));
 
     return ListView(
-      physics: scrollPhysics,
+      physics: const AlwaysScrollableScrollPhysics(),
       shrinkWrap: true,
       controller: scrollController,
       children: children,

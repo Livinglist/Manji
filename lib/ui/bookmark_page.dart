@@ -1,14 +1,15 @@
-import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-
-import '../bloc/kanji_bloc.dart';
-import 'components/furigana_text.dart';
-import 'components/kanji_grid_view.dart';
-import 'components/kanji_list_view.dart';
+import 'package:kanji_dictionary/bloc/kanji_bloc.dart';
+import 'package:kanji_dictionary/ui/components/furigana_text.dart';
+import 'package:kanji_dictionary/ui/components/kanji_grid_view.dart';
+import 'package:kanji_dictionary/ui/components/kanji_list_view.dart';
+import 'package:material_ui/material_ui.dart';
 
 class MyKanjiPage extends StatefulWidget {
+  const MyKanjiPage({super.key});
+
   @override
-  State<StatefulWidget> createState() => MyKanjiPageState();
+  State<MyKanjiPage> createState() => MyKanjiPageState();
 }
 
 class MyKanjiPageState extends State<MyKanjiPage> {
@@ -30,19 +31,16 @@ class MyKanjiPageState extends State<MyKanjiPage> {
           //title: Text('収蔵した漢字'),
           title: FuriganaText(
             text: '収蔵した漢字',
-            tokens: [
+            tokens: <Token>[
               Token(text: '収蔵', furigana: 'しゅうぞう'),
-              Token(text: '漢字', furigana: 'かんじ')
+              Token(text: '漢字', furigana: 'かんじ'),
             ],
             style: const TextStyle(fontSize: 20),
           ),
           actions: <Widget>[
             AnimatedCrossFade(
               firstChild: IconButton(
-                icon: const Icon(
-                  Icons.view_headline,
-                  color: Colors.white,
-                ),
+                icon: const Icon(Icons.view_headline, color: Colors.white),
                 onPressed: () {
                   setState(() {
                     showGrid = !showGrid;
@@ -50,10 +48,7 @@ class MyKanjiPageState extends State<MyKanjiPage> {
                 },
               ),
               secondChild: IconButton(
-                icon: const Icon(
-                  Icons.view_comfy,
-                  color: Colors.white,
-                ),
+                icon: const Icon(Icons.view_comfy, color: Colors.white),
                 onPressed: () {
                   setState(() {
                     showGrid = !showGrid;
@@ -64,74 +59,73 @@ class MyKanjiPageState extends State<MyKanjiPage> {
                   ? CrossFadeState.showFirst
                   : CrossFadeState.showSecond,
               duration: const Duration(milliseconds: 200),
-            )
-          ],
-          bottom: const TabBar(tabs: [
-            Tab(
-              icon: Icon(FontAwesomeIcons.solidBookmark, color: Colors.teal),
             ),
-            Tab(
-              icon: Icon(FontAwesomeIcons.bookHeart, color: Colors.red),
-            )
-          ]),
-        ),
-        body: TabBarView(children: [
-          StreamBuilder(
-            stream: KanjiBloc.instance.allStarKanjis,
-            builder: (_, snapshot) {
-              if (snapshot.hasData) {
-                final kanjis = snapshot.data;
-
-                if (kanjis.isEmpty) {
-                  return Container(
-                    height: 200,
-                    width: MediaQuery.of(context).size.width,
-                    child: const Center(
-                      child: Text(
-                        'Go and explore more kanji！ (╯°Д°）╯',
-                        style: TextStyle(color: Colors.white70),
-                      ),
-                    ),
-                  );
-                }
-
-                if (showGrid) return KanjiGridView(kanjis: kanjis);
-                return KanjiListView(kanjis: kanjis);
-              } else {
-                return const Center(child: CircularProgressIndicator());
-              }
-            },
+          ],
+          bottom: const TabBar(
+            tabs: <Widget>[
+              Tab(
+                icon: Icon(FontAwesomeIcons.solidBookmark, color: Colors.teal),
+              ),
+              Tab(icon: Icon(FontAwesomeIcons.bookHeart, color: Colors.red)),
+            ],
           ),
-          StreamBuilder(
-            stream: KanjiBloc.instance.allFavKanjis,
-            builder: (_, snapshot) {
-              if (snapshot.hasData) {
-                final kanjis = snapshot.data;
+        ),
+        body: TabBarView(
+          children: <Widget>[
+            StreamBuilder<List<Kanji>>(
+              stream: KanjiBloc.instance.allStarKanjis,
+              builder: (BuildContext _, AsyncSnapshot<List<Kanji>> snapshot) {
+                if (snapshot.hasData) {
+                  final List<Kanji> kanjis = snapshot.data!;
 
-                //kanjis.sort((kanjiLeft, kanjiRight)=>kanjiLeft.strokes.compareTo(kanjiRight.strokes));
-                //return showGrid ? KanjiGridView(kanjis: kanjis) : KanjiListView(kanjis: kanjis);
-
-                if (kanjis.isEmpty) {
-                  return Container(
-                    height: 200,
-                    width: MediaQuery.of(context).size.width,
-                    child: const Center(
-                      child: Text(
-                        'Go and explore more kanji！ (╯°Д°）╯',
-                        style: TextStyle(color: Colors.white70),
+                  if (kanjis.isEmpty) {
+                    return SizedBox(
+                      height: 200,
+                      width: MediaQuery.of(context).size.width,
+                      child: const Center(
+                        child: Text(
+                          'Go and explore more kanji！ (╯°Д°）╯',
+                          style: TextStyle(color: Colors.white70),
+                        ),
                       ),
-                    ),
-                  );
-                }
+                    );
+                  }
 
-                if (showGrid) return KanjiGridView(kanjis: kanjis);
-                return KanjiListView(kanjis: kanjis);
-              } else {
-                return const Center(child: CircularProgressIndicator());
-              }
-            },
-          )
-        ]),
+                  if (showGrid) return KanjiGridView(kanjis: kanjis);
+                  return KanjiListView(kanjis: kanjis);
+                } else {
+                  return const Center(child: CircularProgressIndicator());
+                }
+              },
+            ),
+            StreamBuilder<List<Kanji>>(
+              stream: KanjiBloc.instance.allFavKanjis,
+              builder: (BuildContext _, AsyncSnapshot<List<Kanji>> snapshot) {
+                if (snapshot.hasData) {
+                  final List<Kanji> kanjis = snapshot.data!;
+
+                  if (kanjis.isEmpty) {
+                    return SizedBox(
+                      height: 200,
+                      width: MediaQuery.of(context).size.width,
+                      child: const Center(
+                        child: Text(
+                          'Go and explore more kanji！ (╯°Д°）╯',
+                          style: TextStyle(color: Colors.white70),
+                        ),
+                      ),
+                    );
+                  }
+
+                  if (showGrid) return KanjiGridView(kanjis: kanjis);
+                  return KanjiListView(kanjis: kanjis);
+                } else {
+                  return const Center(child: CircularProgressIndicator());
+                }
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
